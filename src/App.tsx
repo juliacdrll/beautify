@@ -1,5 +1,5 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
-import type { ReactNode } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { useState, type ReactNode } from 'react'
 import { DashboardPage } from './pages/Dashboard'
 import { OnboardingPage } from './pages/Onboarding'
 import { LoginPage, SignupPage } from './pages/AuthPages'
@@ -18,6 +18,8 @@ import { InteligenciaPage } from './pages/Inteligencia'
 import { ImportarPage } from './pages/Importar'
 import { AparenciaCatalogoPage } from './pages/AparenciaCatalogo'
 import { useStore } from './lib/store'
+import { Splash } from './components/Splash'
+import { SyncNotice } from './components/SyncNotice'
 
 // Rotas do ambiente profissional: exige conta e onboarding concluído
 function RequireProfessional({ children }: { children: ReactNode }) {
@@ -29,12 +31,37 @@ function RequireProfessional({ children }: { children: ReactNode }) {
 
 const pro = (el: ReactNode) => <RequireProfessional>{el}</RequireProfessional>
 
+// Onboarding só faz sentido com a conta aberta
+function RequireUser({ children }: { children: ReactNode }) {
+  const { user } = useStore()
+  if (!user) return <Navigate to="/entrar" replace />
+  return children
+}
+
 export default function App() {
+  const { ready } = useStore()
+  const { pathname } = useLocation()
+  // A página pública é da profissional: abre direto, sem a abertura da marca BEAUTIFY
+  const isPublic = pathname.startsWith('/p/')
+  const [showSplash] = useState(!isPublic)
+
+  if (!ready && !showSplash) return null
+
+  return (
+    <>
+      {showSplash && <Splash ready={ready} />}
+      {ready && <AppRoutes />}
+      <SyncNotice />
+    </>
+  )
+}
+
+function AppRoutes() {
   return (
     <Routes>
       <Route path="/entrar" element={<LoginPage />} />
       <Route path="/cadastro" element={<SignupPage />} />
-      <Route path="/onboarding" element={<OnboardingPage />} />
+      <Route path="/onboarding" element={<RequireUser><OnboardingPage /></RequireUser>} />
       <Route path="/p/:slug" element={<PublicPage />} />
       <Route path="/" element={pro(<DashboardPage />)} />
       <Route path="/agenda" element={pro(<AgendaPage />)} />

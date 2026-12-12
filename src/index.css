@@ -37,3 +37,42 @@
     }
   }
 }
+
+/* Tela de abertura: fundo na mesma cor da arte da logo, para não aparecer a borda da imagem */
+.splash {
+  background: radial-gradient(ellipse 75% 70% at center, #23040f 0%, #22040f 45%, #18030a 100%);
+  transition-property: opacity, visibility;
+  transition-timing-function: ease;
+}
+.splash[data-leaving] {
+  opacity: 0;
+  visibility: hidden;
+}
+.splash-logo {
+  -webkit-mask-image: radial-gradient(ellipse 55% 42% at center, #000 58%, transparent 100%);
+  mask-image: radial-gradient(ellipse 55% 42% at center, #000 58%, transparent 100%);
+  animation: splash-in 1100ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.splash-bar span {
+  animation: splash-bar 1300ms ease-in-out infinite;
+}
+@keyframes splash-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+    filter: blur(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0);
+  }
+}
+@keyframes splash-bar {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}

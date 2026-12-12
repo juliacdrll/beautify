@@ -65,7 +65,8 @@ export type User = {
   id: string
   name: string
   phone: string
-  passwordHash: string
+  email?: string
+  passwordHash: string // não usado com o Supabase (a senha fica no Auth)
   salt: string
   createdAt: string
 }

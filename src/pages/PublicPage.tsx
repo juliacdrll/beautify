@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { Check, Clock, MapPin, Search, Star } from 'lucide-react'
 import { LogoMark } from '../components/Brand'
@@ -18,8 +18,22 @@ type Sort = 'destaque' | 'preco' | 'duracao' | 'nome'
 // Catálogo público da profissional: busca, filtro por especialidade e agendamento por serviço.
 export function PublicPage() {
   const { slug = '' } = useParams()
-  const { db, getBusinessBySlug } = useStore()
+  const { db, ready, getBusinessBySlug, loadPublicCatalog } = useStore()
   const business = getBusinessBySlug(slug)
+  const [status, setStatus] = useState<'loading' | 'ok' | 'missing' | 'error'>('loading')
+
+  // Busca o catálogo no banco ao abrir a página (depois de saber se há uma sessão)
+  useEffect(() => {
+    if (!ready) return
+    let alive = true
+    setStatus('loading')
+    loadPublicCatalog(slug)
+      .then((found) => alive && setStatus(found ? 'ok' : 'missing'))
+      .catch(() => alive && setStatus('error'))
+    return () => {
+      alive = false
+    }
+  }, [ready, slug, loadPublicCatalog])
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [sort, setSort] = useState<Sort>('destaque')
@@ -40,6 +54,25 @@ export function PublicPage() {
         return 0
       })
   }, [services, query, category, sort])
+
+  if (status === 'loading' && !business) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-offwhite p-6" role="status" aria-live="polite">
+        <div className="flex flex-col items-center gap-4 text-sm text-ink/60">
+          <LogoMark height={40} className="animate-pulse" />
+          Carregando…
+        </div>
+      </div>
+    )
+  }
+
+  if (status === 'error' && !business) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-offwhite p-6">
+        <EmptyState title="Não foi possível carregar a página" description="Verifique a sua conexão e tente de novo em alguns instantes." />
+      </div>
+    )
+  }
 
   if (!business) {
     return (
@@ -211,10 +244,14 @@ function BookingDialog({ slug, business, db, service, onClose }: { slug: string;
 
   const slots = days.find((d) => d.date === date)?.slots ?? []
 
-  function submit(e: FormEvent) {
+  const [sending, setSending] = useState(false)
+
+  async function submit(e: FormEvent) {
     e.preventDefault()
     setError('')
-    const res = publicBook(slug, { ...form, serviceId: service.id, date, time })
+    setSending(true)
+    const res = await publicBook(slug, { ...form, serviceId: service.id, date, time })
+    setSending(false)
     if (!res.ok) return setError(res.error)
     setDone({ date, time })
   }
@@ -304,7 +341,7 @@ function BookingDialog({ slug, business, db, service, onClose }: { slug: string;
               </label>
               {error && <Feedback tone="error">{error}</Feedback>}
               <div className="flex justify-end">
-                <Button type="submit" size="lg">Solicitar agendamento</Button>
+                <Button type="submit" size="lg" loading={sending}>Solicitar agendamento</Button>
               </div>
             </form>
           )}

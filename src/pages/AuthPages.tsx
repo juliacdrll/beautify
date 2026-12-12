@@ -40,7 +40,7 @@ function AuthLayout({ title, description, children, footer }: { title: string; d
 export function LoginPage() {
   const { signIn, user } = useStore()
   const navigate = useNavigate()
-  const [phone, setPhone] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -51,7 +51,7 @@ export function LoginPage() {
     e.preventDefault()
     setError('')
     setLoading(true)
-    const res = await signIn(phone, password)
+    const res = await signIn(email, password)
     setLoading(false)
     if (!res.ok) return setError(res.error)
     navigate(res.value?.onboardingCompleted ? '/' : '/onboarding', { replace: true })
@@ -71,8 +71,8 @@ export function LoginPage() {
       }
     >
       <form onSubmit={onSubmit} className="space-y-5" noValidate>
-        <Field label="Telefone" htmlFor="phone" hint="Com DDD, somente números.">
-          <input id="phone" className={inputClass} inputMode="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} required />
+        <Field label="E-mail" htmlFor="email">
+          <input id="email" type="email" className={inputClass} autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </Field>
         <Field label="Senha" htmlFor="password">
           <input id="password" type="password" className={inputClass} autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
@@ -89,11 +89,29 @@ export function LoginPage() {
 export function SignupPage() {
   const { signUp, user } = useStore()
   const navigate = useNavigate()
-  const [form, setForm] = useState({ name: '', phone: '', password: '', businessName: '' })
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', businessName: '' })
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [sentTo, setSentTo] = useState('')
 
   if (user) return <Navigate to="/onboarding" replace />
+
+  if (sentTo)
+    return (
+      <AuthLayout
+        title="Confirme seu e-mail"
+        description="Falta só um passo para ativar a sua conta."
+        footer={
+          <Link to="/entrar" className="font-medium text-rose hover:underline">
+            Já confirmei, quero entrar
+          </Link>
+        }
+      >
+        <Feedback tone="success">
+          Enviamos um link de confirmação para <strong>{sentTo}</strong>. Abra o e-mail e clique no link para começar a configurar o seu negócio.
+        </Feedback>
+      </AuthLayout>
+    )
 
   const set = (k: keyof typeof form) => (e: ChangeEvent<HTMLInputElement>) => setForm((f) => ({ ...f, [k]: e.target.value }))
 
@@ -105,6 +123,7 @@ export function SignupPage() {
     const res = await signUp(form)
     setLoading(false)
     if (!res.ok) return setError(res.error)
+    if (res.value.needsConfirmation) return setSentTo(form.email.trim())
     navigate('/onboarding', { replace: true })
   }
 
@@ -128,7 +147,10 @@ export function SignupPage() {
         <Field label="Nome do negócio" htmlFor="businessName">
           <input id="businessName" className={inputClass} value={form.businessName} onChange={set('businessName')} />
         </Field>
-        <Field label="Telefone" htmlFor="phone" hint="Será usado para entrar na sua conta.">
+        <Field label="E-mail" htmlFor="email" hint="Será usado para entrar na sua conta.">
+          <input id="email" type="email" className={inputClass} autoComplete="email" value={form.email} onChange={set('email')} />
+        </Field>
+        <Field label="Telefone" htmlFor="phone" hint="WhatsApp do negócio, com DDD.">
           <input id="phone" className={inputClass} inputMode="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} />
         </Field>
         <Field label="Senha" htmlFor="password" hint="Mínimo de 6 caracteres.">

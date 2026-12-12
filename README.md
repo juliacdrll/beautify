@@ -54,7 +54,7 @@ npm install
 npm run dev
 ```
 
-Abra `http://localhost:5173`, crie uma conta profissional e siga o onboarding. Para ver o sistema cheio de movimento, entre no painel e clique em **Carregar 12 meses fictícios**. Esses dados são de mentira e podem ser removidos a qualquer momento, sem tocar nos seus registros reais.
+Abra `http://localhost:5173`, crie uma conta profissional com e-mail e senha e siga o onboarding. Para ver o sistema cheio de movimento, entre no painel e clique em **Carregar 12 meses fictícios**. Esses dados são de mentira e podem ser removidos a qualquer momento, sem tocar nos seus registros reais.
 
 Outros comandos:
 
@@ -65,11 +65,17 @@ npm run preview   # sobe a versão gerada para conferir
 
 ---
 
-## Como os dados são guardados hoje
+## Banco de dados (Supabase)
 
-Por enquanto, tudo fica no navegador (`localStorage`). Isso é bom para testar e apresentar, mas tem limites: os dados não sincronizam entre aparelhos, a senha é protegida só no nível do navegador e a página pública só funciona no mesmo navegador onde os dados foram criados.
+Os dados ficam no **Supabase** (Postgres + Auth), projeto `beautify`, região São Paulo.
 
-O próximo passo natural é o Supabase, com autenticação e regras de acesso no banco (RLS). Toda a camada de dados passa por `src/lib/store.tsx` e `src/lib/db.ts`, então a troca fica concentrada nesses dois arquivos.
+- **Login:** e-mail e senha pelo Supabase Auth. No primeiro acesso, o negócio é criado com os dados do cadastro.
+- **Tabelas:** `businesses` (uma por conta) e uma tabela por coleção do app (`clients`, `appointments`, `payments`, `blocks`, `expenses`, `reviews`, `loyalty_movements`, `members`, `automations`). Cada registro fica em `jsonb`, no mesmo formato dos tipos de `src/lib/types.ts`.
+- **Segurança:** RLS em todas as tabelas. Cada profissional só lê e altera os dados do próprio negócio.
+- **Página pública:** quem não tem login usa duas funções do banco. `get_public_catalog` devolve o catálogo e os horários ocupados, sem nenhum dado de cliente. `book_public` valida o pedido no servidor (serviço, expediente, intervalo, bloqueios e choques) antes de gravar.
+- **Sincronização:** o app continua rápido porque trabalha com o estado em memória. `src/lib/remote.ts` compara o antes e o depois de cada alteração e envia ao banco só o que mudou.
+
+O SQL completo está em `supabase/migrations/`. Para usar outro projeto do Supabase, defina `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY`.
 
 ---
 
@@ -96,7 +102,6 @@ Algumas regras importantes ficam em arquivos próprios, para facilitar a manuten
 ## Pendências
 
 - Integração com o WhatsApp Business Platform (hoje as mensagens são preparadas, mas o envio é manual).
-- Banco de dados e autenticação reais (Supabase).
 - Fotos de trabalhos para a página pública, além da foto do serviço.
 - Pagamentos online e sinal antecipado.
 

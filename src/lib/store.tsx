@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { buildDemoData, defaultSchedule, digitsOnly, hashPassword, loadDB, nowISO, saveDB, slugify, todayISO, uid } from './db'
+import { buildDemoData, digitsOnly, emptyDB, nowISO, todayISO, uid } from './db'
+import { supabase } from './supabase'
+import { authMessage, bookPublic, fetchPublicCatalog, loadWorkspace, pushChanges } from './remote'
 import { findConflict, formatDateBR, STATUS_LABEL } from './scheduling'
 import type { Appointment, AutomationConfig, CatalogTheme, Block, Business, Client, DB, Expense, HistoryEntry, LoyaltyConfig, LoyaltyMovement, Member, Payment, Review, Service, User } from './types'
 import { accrualFor, getLoyalty, hasAccrual, loyaltyBalance } from './loyalty'
@@ -17,15 +19,20 @@ export type AppointmentAction =
   | { type: 'reagendar'; date: string; time: string; reason: string }
   | { type: 'concluir'; technical: Record<string, string>; amount: number; method: Payment['method'] | '' }
 
+export type SyncStatus = 'ok' | 'saving' | 'error'
+
 type Store = {
   db: DB
+  ready: boolean // sessão verificada e dados carregados
+  syncStatus: SyncStatus
   user: User | null
   business: Business | null
-  signUp: (input: { name: string; phone: string; password: string; businessName: string }) => Promise<Result>
-  signIn: (phone: string, password: string) => Promise<Result<Business | null>>
+  signUp: (input: { name: string; email: string; phone: string; password: string; businessName: string }) => Promise<Result<{ needsConfirmation: boolean }>>
+  signIn: (email: string, password: string) => Promise<Result<Business | null>>
   signOut: () => void
   updateBusiness: (patch: Partial<Business>) => void
   getBusinessBySlug: (slug: string) => Business | undefined
+  loadPublicCatalog: (slug: string) => Promise<boolean>
   addService: (service: ServiceInput) => void
   updateService: (id: string, service: ServiceInput) => void
   removeService: (id: string) => void
@@ -47,7 +54,7 @@ type Store = {
   applyAppointmentAction: (id: string, action: AppointmentAction) => Result
   addBlock: (input: Pick<Block, 'date' | 'start' | 'end' | 'reason'>) => Result
   removeBlock: (id: string) => void
-  publicBook: (slug: string, input: { name: string; phone: string; serviceId: string; date: string; time: string; consent: boolean }) => Result<Appointment>
+  publicBook: (slug: string, input: { name: string; phone: string; serviceId: string; date: string; time: string; consent: boolean }) => Promise<Result<Appointment>>
   seedDemo: () => void
   clearDemo: () => void
 }
@@ -62,13 +69,67 @@ const historyEntry = (action: string, by: HistoryEntry['by'] = 'profissional', r
 })
 
 export function StoreProvider({ children }: { children: ReactNode }) {
-  const [db, setDb] = useState<DB>(loadDB)
+  const [db, setDb] = useState<DB>(emptyDB)
+  const [ready, setReady] = useState(false)
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('ok')
   // Referência ao estado mais recente, usada para validar regras antes de gravar
   const dbRef = useRef(db)
   dbRef.current = db
+  // Último estado que já está no banco; a diferença para o estado atual é o que falta enviar
+  const syncedRef = useRef<DB>(db)
+  const queueRef = useRef<Promise<void>>(Promise.resolve())
 
+  // Troca o estado inteiro de uma vez, como se ele já estivesse salvo (carregamentos do banco)
+  const replaceFromServer = useCallback((next: DB) => {
+    syncedRef.current = next
+    setDb(next)
+  }, [])
+
+  const loadForUser = useCallback(
+    async (authUser: Parameters<typeof loadWorkspace>[0]) => {
+      const next = await loadWorkspace(authUser)
+      replaceFromServer(next)
+      return next
+    },
+    [replaceFromServer],
+  )
+
+  // Sessão salva no navegador: ao abrir o app, carrega os dados do Supabase
   useEffect(() => {
-    saveDB(db)
+    let alive = true
+    supabase.auth.getSession().then(async ({ data }) => {
+      try {
+        if (data.session?.user) await loadForUser(data.session.user)
+      } catch (err) {
+        console.error('[beautify] falha ao carregar os dados', err)
+      } finally {
+        if (alive) setReady(true)
+      }
+    })
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') replaceFromServer(emptyDB())
+    })
+    return () => {
+      alive = false
+      sub.subscription.unsubscribe()
+    }
+  }, [loadForUser, replaceFromServer])
+
+  // Cada alteração feita no app vai para o banco, em ordem
+  useEffect(() => {
+    const prev = syncedRef.current
+    if (prev === db) return
+    syncedRef.current = db
+    const bizId = db.businesses.find((b) => b.ownerId === db.sessionUserId)?.id
+    if (!db.sessionUserId || !bizId) return
+    setSyncStatus('saving')
+    queueRef.current = queueRef.current
+      .then(() => pushChanges(prev, db, bizId))
+      .then(() => setSyncStatus('ok'))
+      .catch((err) => {
+        console.error('[beautify] falha ao salvar', err)
+        setSyncStatus('error')
+      })
   }, [db])
 
   const user = useMemo(() => db.users.find((u) => u.id === db.sessionUserId) ?? null, [db])
@@ -82,68 +143,76 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const ownBusinessId = (prev: DB) => prev.businesses.find((b) => b.ownerId === prev.sessionUserId)?.id
 
-  const signUp: Store['signUp'] = useCallback(async ({ name, phone, password, businessName }) => {
-    const cleanPhone = digitsOnly(phone)
-    if (cleanPhone.length < 10) return { ok: false, error: 'Informe um telefone válido com DDD.' }
-    if (password.length < 6) return { ok: false, error: 'A senha deve ter pelo menos 6 caracteres.' }
-    const current = loadDB()
-    if (current.users.some((u) => u.phone === cleanPhone)) return { ok: false, error: 'Já existe uma conta com este telefone.' }
+  const signUp: Store['signUp'] = useCallback(
+    async ({ name, email, phone, password, businessName }) => {
+      const cleanPhone = digitsOnly(phone)
+      if (!/^\S+@\S+\.\S+$/.test(email.trim())) return { ok: false, error: 'Informe um e-mail válido.' }
+      if (cleanPhone.length < 10) return { ok: false, error: 'Informe um telefone válido com DDD.' }
+      if (password.length < 6) return { ok: false, error: 'A senha deve ter pelo menos 6 caracteres.' }
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: {
+          data: { name: name.trim(), phone: cleanPhone, business_name: businessName.trim() },
+          emailRedirectTo: `${window.location.origin}/onboarding`,
+        },
+      })
+      if (error) return { ok: false, error: authMessage(error.message) }
+      // E-mail já cadastrado: o Supabase responde sem erro, mas sem identidades
+      if (data.user && data.user.identities?.length === 0) return { ok: false, error: 'Já existe uma conta com este e-mail.' }
+      if (!data.session || !data.user) return { ok: true, value: { needsConfirmation: true } }
+      try {
+        await loadForUser(data.user)
+      } catch {
+        return { ok: false, error: 'Conta criada, mas não foi possível preparar o seu painel. Tente entrar de novo.' }
+      }
+      return { ok: true, value: { needsConfirmation: false } }
+    },
+    [loadForUser],
+  )
 
-    const salt = uid()
-    const passwordHash = await hashPassword(password, salt)
-    const userId = uid()
-    const now = nowISO()
-    const base = slugify(businessName)
-    let slug = base
-    for (let n = 2; current.businesses.some((b) => b.slug === slug); n++) slug = `${base}-${n}`
+  const signIn: Store['signIn'] = useCallback(
+    async (email, password) => {
+      const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
+      if (error) return { ok: false, error: authMessage(error.message) }
+      try {
+        const next = await loadForUser(data.user)
+        return { ok: true, value: next.businesses[0] ?? null }
+      } catch {
+        return { ok: false, error: 'Não foi possível carregar os seus dados. Tente de novo.' }
+      }
+    },
+    [loadForUser],
+  )
 
-    const newUser: User = { id: userId, name: name.trim(), phone: cleanPhone, passwordHash, salt, createdAt: now }
-    const newBusiness: Business = {
-      id: uid(),
-      ownerId: userId,
-      name: businessName.trim(),
-      slug,
-      description: '',
-      city: '',
-      address: '',
-      homeService: false,
-      phone: cleanPhone,
-      specialties: [],
-      teamMode: 'solo',
-      wantsTeamMembers: false,
-      services: [],
-      schedule: defaultSchedule(),
-      onboardingCompleted: false,
-      createdAt: now,
-    }
-    setDb((prev) => ({
-      ...prev,
-      users: [...prev.users, newUser],
-      businesses: [...prev.businesses, newBusiness],
-      sessionUserId: userId,
-    }))
-    return { ok: true, value: undefined }
-  }, [])
-
-  const signIn: Store['signIn'] = useCallback(async (phone, password) => {
-    const cleanPhone = digitsOnly(phone)
-    const current = loadDB()
-    const found = current.users.find((u) => u.phone === cleanPhone)
-    if (!found) return { ok: false, error: 'Telefone ou senha incorretos.' }
-    const hash = await hashPassword(password, found.salt)
-    if (hash !== found.passwordHash) return { ok: false, error: 'Telefone ou senha incorretos.' }
-    const biz = current.businesses.find((b) => b.ownerId === found.id) ?? null
-    setDb({ ...current, sessionUserId: found.id })
-    return { ok: true, value: biz }
-  }, [])
-
-  const signOut = useCallback(() => setDb((prev) => ({ ...prev, sessionUserId: null })), [])
+  const signOut = useCallback(() => {
+    replaceFromServer(emptyDB())
+    void supabase.auth.signOut()
+  }, [replaceFromServer])
 
   const updateBusiness: Store['updateBusiness'] = useCallback((patch) => {
     setDb((prev) => mapOwnBusiness(prev, (b) => ({ ...b, ...patch })))
   }, [])
 
-  const getBusinessBySlug = useCallback((slug: string) => dbRef.current.businesses.find((b) => b.slug === slug), [])
+  const getBusinessBySlug = useCallback((slug: string) => db.businesses.find((b) => b.slug === slug), [db.businesses])
+
+  // Página pública: traz do banco só o catálogo e os horários ocupados (sem dados de clientes)
+  const loadPublicCatalog: Store['loadPublicCatalog'] = useCallback(async (slug) => {
+    const own = dbRef.current.businesses.find((b) => b.ownerId === dbRef.current.sessionUserId)
+    if (own?.slug === slug) return true
+    const catalog = await fetchPublicCatalog(slug)
+    if (!catalog) return false
+    const id = catalog.business.id
+    const keep = <T extends { businessId: string }>(rows: T[]) => rows.filter((r) => r.businessId !== id)
+    setDb((prev) => ({
+      ...prev,
+      businesses: [...prev.businesses.filter((b) => b.id !== id), catalog.business],
+      appointments: [...keep(prev.appointments), ...catalog.appointments],
+      blocks: [...keep(prev.blocks), ...catalog.blocks],
+      reviews: [...keep(prev.reviews), ...catalog.reviews],
+    }))
+    return true
+  }, [])
 
   // ---- Serviços ----
   const addService: Store['addService'] = useCallback((service) => {
@@ -354,51 +423,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // ---- Página pública (sem sessão) ----
-  const publicBook: Store['publicBook'] = useCallback((slug, input) => {
-    const cur = dbRef.current
-    const biz = cur.businesses.find((b) => b.slug === slug)
-    if (!biz) return { ok: false, error: 'Página não encontrada.' }
-    const service = biz.services.find((s) => s.id === input.serviceId)
-    if (!service) return { ok: false, error: 'Escolha um serviço.' }
-    if (!input.name.trim()) return { ok: false, error: 'Informe seu nome.' }
-    const phone = digitsOnly(input.phone)
-    if (phone.length < 10) return { ok: false, error: 'Informe um telefone válido com DDD.' }
-    if (!input.consent) return { ok: false, error: 'Autorize o contato pelo WhatsApp para confirmar o agendamento.' }
-    const conflict = findConflict(
-      { business: biz, appointments: cur.appointments, blocks: cur.blocks },
-      { date: input.date, time: input.time, duration: service.duration, prepTime: service.prepTime },
-    )
-    if (conflict) return { ok: false, error: `Este horário não está mais disponível. ${conflict}` }
-
-    const existing = cur.clients.find((c) => c.businessId === biz.id && digitsOnly(c.phone) === phone)
-    const clientId = existing?.id ?? uid()
-    const newClient: Client | null = existing
-      ? null
-      : { id: clientId, businessId: biz.id, name: input.name.trim(), phone, notes: '', preferredDays: [], preferredPeriod: '', contactConsent: input.consent, createdAt: nowISO() }
-    const appt: Appointment = {
-      id: uid(),
-      businessId: biz.id,
-      clientId,
-      serviceId: service.id,
-      date: input.date,
-      time: input.time,
-      duration: service.duration,
-      prepTime: service.prepTime,
-      price: service.price,
-      paymentExpected: '',
-      notes: '',
-      status: 'pendente',
-      technical: {},
-      history: [historyEntry('Solicitado pela cliente pela página pública', 'cliente')],
-      createdAt: nowISO(),
-    }
-    setDb((prev) => ({
-      ...prev,
-      clients: newClient ? [...prev.clients, newClient] : prev.clients,
-      appointments: [...prev.appointments, appt],
-    }))
-    return { ok: true, value: appt }
-  }, [])
+  const publicBook: Store['publicBook'] = useCallback(
+    async (slug, input) => {
+      if (!input.name.trim()) return { ok: false, error: 'Informe seu nome.' }
+      if (digitsOnly(input.phone).length < 10) return { ok: false, error: 'Informe um telefone válido com DDD.' }
+      if (!input.consent) return { ok: false, error: 'Autorize o contato pelo WhatsApp para confirmar o agendamento.' }
+      const res = await bookPublic(slug, input)
+      if (!res.ok) return res
+      const cur = dbRef.current
+      const own = cur.businesses.find((b) => b.ownerId === cur.sessionUserId)
+      if (own?.slug === slug) {
+        // A própria profissional testando a página: recarrega para ver a cliente e o pedido completos
+        const { data } = await supabase.auth.getUser()
+        if (data.user) await loadForUser(data.user)
+      } else {
+        setDb((prev) => ({ ...prev, appointments: [...prev.appointments, res.value] }))
+      }
+      return res
+    },
+    [loadForUser],
+  )
 
   // ---- Financeiro ----
   const ownBizNow = () => {
@@ -617,6 +661,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const value: Store = {
     db,
+    ready,
+    syncStatus,
+    loadPublicCatalog,
     user,
     business,
     signUp,
