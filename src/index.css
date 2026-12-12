@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+/* Paleta oficial BEAUTIFY */
+@theme {
+  --color-wine: #4a0e28;
+  --color-wine-deep: #280614;
+  --color-rose: #d63384;
+  --color-blush: #f8d7e4;
+  --color-blush-light: #fceaf0;
+  --color-offwhite: #faf7f8;
+  --color-ink: #351321;
+
+  --font-display: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background: var(--color-offwhite);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    color: var(--color-wine);
+    letter-spacing: -0.01em;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-rose);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
