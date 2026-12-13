@@ -3,7 +3,7 @@ import { DEFAULT_LOYALTY, type Appointment, type Business, type LoyaltyConfig, t
 
 // Regras de fidelidade. Funções puras, usadas pela loja e pelas telas.
 
-export const getLoyalty = (b: Business): LoyaltyConfig => b.loyalty ?? DEFAULT_LOYALTY
+export const getLoyalty = (b: Business): LoyaltyConfig => ({ ...DEFAULT_LOYALTY, ...b.loyalty })
 
 /** Unidades (selos ou pontos) geradas por um atendimento concluído, ou null se não gera. */
 export function accrualFor(config: LoyaltyConfig, appt: Appointment, service: Service | undefined): { units: number; description: string } | null {
@@ -35,3 +35,23 @@ export function loyaltyBalance(config: LoyaltyConfig, movements: LoyaltyMovement
 
 export const hasAccrual = (movements: LoyaltyMovement[], appointmentId: string) =>
   movements.some((m) => m.kind === 'acumulo' && m.appointmentId === appointmentId)
+
+/** Token aleatório (32 caracteres) que identifica o cartão da cliente. Não é adivinhável. */
+export function newCardToken(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
+  const bytes = new Uint8Array(32)
+  crypto.getRandomValues(bytes)
+  return Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('')
+}
+
+/** Situação do cartão: saldo, meta, se o prêmio está pronto e progresso (0 a 100). */
+export function cardStatus(config: LoyaltyConfig, movements: LoyaltyMovement[], clientId: string, today = todayISO()) {
+  const balance = loyaltyBalance(config, movements, clientId, today)
+  const target = Math.max(1, config.target)
+  return {
+    balance,
+    target: config.target,
+    ready: balance >= config.target,
+    progress: Math.min(100, Math.round((balance / target) * 100)),
+  }
+}

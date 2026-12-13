@@ -82,6 +82,7 @@ export type Client = {
   preferredDays: Weekday[]
   preferredPeriod: 'manha' | 'tarde' | 'noite' | ''
   contactConsent: boolean
+  loyaltyToken?: string // token do cartão fidelidade (link pessoal da cliente)
   demo?: boolean
   createdAt: string
 }
@@ -170,7 +171,14 @@ export type LoyaltyConfig = {
   serviceIds: string[] // serviços participantes (vazio = todos)
   pointsPerReal: number // modelo por pontos: pontos a cada R$ 1
   pointsPerProcedure: number // modelo por procedimento: pontos por atendimento
+  cardName: string // nome exibido no cartão da cliente
+  icon: CardIconKey // ícone da lista fixa (CardIcons.ts)
+  accent: CardAccent // cor de destaque da paleta da marca
+  rewardServiceId: string // serviço do catálogo que é o prêmio ('' = sem serviço)
 }
+
+export type CardIconKey = 'scissors' | 'sparkles' | 'heart' | 'flower' | 'crown' | 'gem' | 'star' | 'gift'
+export type CardAccent = 'rose' | 'wine' | 'gold' | 'sage' | 'ink'
 
 export const DEFAULT_LOYALTY: LoyaltyConfig = {
   model: 'off',
@@ -180,6 +188,10 @@ export const DEFAULT_LOYALTY: LoyaltyConfig = {
   serviceIds: [],
   pointsPerReal: 0.1,
   pointsPerProcedure: 1,
+  cardName: 'Cartão fidelidade',
+  icon: 'scissors',
+  accent: 'rose',
+  rewardServiceId: '',
 }
 
 export type LoyaltyMovement = {

@@ -7,6 +7,7 @@ import { AgendaPage } from './pages/Agenda'
 import { ClientesPage, ClienteDetalhePage } from './pages/Clientes'
 import { ServicosPage } from './pages/Servicos'
 import { PublicPage } from './pages/PublicPage'
+import { CartaoFidelidadePage } from './pages/CartaoFidelidade'
 import { FinanceiroPage } from './pages/Financeiro'
 import { RelatoriosPage } from './pages/Relatorios'
 import { FidelidadePage } from './pages/Fidelidade'
@@ -70,6 +71,7 @@ function AppRoutes() {
       <Route path="/cadastro" element={<SignupPage />} />
       <Route path="/onboarding" element={<RequireUser><OnboardingPage /></RequireUser>} />
       <Route path="/p/:slug" element={<PublicPage />} />
+      <Route path="/p/:slug/cartao/:token" element={<CartaoFidelidadePage />} />
       <Route path="/termos" element={<TermsPage />} />
       <Route path="/privacidade" element={<PrivacyPage />} />
       <Route path="/cookies" element={<CookiesPage />} />

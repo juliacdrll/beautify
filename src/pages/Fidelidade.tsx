@@ -1,10 +1,13 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import QRCode from 'qrcode'
 import { AppShell } from '../components/AppShell'
+import { CARD_ACCENTS, CARD_ICONS } from '../components/CardIcons'
+import { LoyaltyCard } from '../components/LoyaltyCard'
 import { Badge, Button, Card, EmptyState, Feedback, Field, inputClass } from '../components/ui'
-import { getLoyalty, loyaltyBalance } from '../lib/loyalty'
+import { cardStatus, getLoyalty, loyaltyBalance } from '../lib/loyalty'
 import { formatDateBR } from '../lib/scheduling'
 import { useStore } from '../lib/store'
-import { DEFAULT_LOYALTY, type LoyaltyConfig, type LoyaltyModel } from '../lib/types'
+import { DEFAULT_LOYALTY, type CardAccent, type CardIconKey, type LoyaltyConfig, type LoyaltyModel } from '../lib/types'
 
 const MODELS: { value: LoyaltyModel; label: string; help: string }[] = [
   { value: 'off', label: 'Desativado', help: 'Nenhum acúmulo é registrado.' },
@@ -67,8 +70,9 @@ export function FidelidadePage() {
           ) : (
             <ul className="divide-y divide-blush">
               {rows.map(({ client, balance, last }) => {
-                const ready = balance >= config.target
-                const pct = Math.min(100, (balance / config.target) * 100)
+                const status = cardStatus(config, db.loyaltyMovements, client.id)
+                const ready = status.ready
+                const pct = status.progress
                 return (
                   <li key={client.id} className="space-y-2 py-3">
                     <div className="flex items-center gap-3">
@@ -95,6 +99,7 @@ export function FidelidadePage() {
                       <div className="h-1.5 rounded-full bg-rose" style={{ width: `${pct}%` }} />
                     </div>
                     <MovementList clientId={client.id} />
+                    <CardLinkPanel clientId={client.id} clientName={client.name} slug={business.slug} token={client.loyaltyToken} onError={(text) => setFeedback({ tone: 'error', text })} />
                   </li>
                 )
               })}
@@ -103,6 +108,79 @@ export function FidelidadePage() {
         </Card>
       </div>
     </AppShell>
+  )
+}
+
+/** Link pessoal do cartão da cliente, com QR code e troca de link (em duas etapas). */
+function CardLinkPanel({ clientId, clientName, slug, token, onError }: { clientId: string; clientName: string; slug: string; token?: string; onError: (text: string) => void }) {
+  const { ensureCardToken, regenerateCardToken } = useStore()
+  const [open, setOpen] = useState(false)
+  const [current, setCurrent] = useState<string | undefined>(token)
+  const [qr, setQr] = useState('')
+  const [confirmTrocar, setConfirmTrocar] = useState(false)
+  const [copied, setCopied] = useState(false)
+
+  const url = current ? `${window.location.origin}/p/${slug}/cartao/${current}` : ''
+
+  useEffect(() => {
+    if (!url) return
+    QRCode.toDataURL(url, { margin: 1, width: 180, color: { dark: '#4a0e28', light: '#ffffff' } }).then(setQr).catch(() => setQr(''))
+  }, [url])
+
+  const toggle = () => {
+    if (!open) {
+      try {
+        setCurrent(ensureCardToken(clientId))
+      } catch {
+        onError(`Não foi possível gerar o link de ${clientName}.`)
+        return
+      }
+    }
+    setConfirmTrocar(false)
+    setOpen(!open)
+  }
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 1500)
+    } catch {
+      onError('Não foi possível copiar. Selecione o link e copie manualmente.')
+    }
+  }
+
+  return (
+    <div>
+      <button type="button" onClick={toggle} className="text-xs font-medium text-rose hover:underline" aria-expanded={open}>
+        {open ? 'Ocultar cartão da cliente' : 'Cartão da cliente (link e QR)'}
+      </button>
+      {open && current && (
+        <div className="mt-2 flex flex-col gap-3 rounded-lg border border-blush bg-offwhite p-3 sm:flex-row sm:items-start">
+          {qr && <img src={qr} alt={`QR code do cartão de ${clientName}`} className="h-36 w-36 rounded bg-white p-1" />}
+          <div className="min-w-0 flex-1 space-y-2">
+            <p className="text-xs text-ink/60">Envie este link ou mostre o QR code. Quem tiver o link vê o cartão.</p>
+            <p className="break-all rounded bg-white px-2 py-1.5 text-xs text-ink">{url}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" onClick={copy}>{copied ? 'Copiado' : 'Copiar link'}</Button>
+              {!confirmTrocar ? (
+                <Button size="sm" variant="secondary" onClick={() => setConfirmTrocar(true)}>Gerar novo link</Button>
+              ) : (
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    setCurrent(regenerateCardToken(clientId))
+                    setConfirmTrocar(false)
+                  }}
+                >
+                  Confirmar: o link atual deixa de funcionar
+                </Button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -142,8 +220,25 @@ function ConfigForm({
     if (!res.ok) setError(res.error ?? 'Erro ao salvar.')
   }
 
+  const sampleBalance = form.model === 'off' ? null : Math.min(form.target, Math.max(0, Math.floor(form.target * 0.6)))
+
   return (
     <form onSubmit={submit} className="space-y-5" noValidate>
+      <div className="space-y-2">
+        <p className="text-sm font-medium text-ink">Prévia do cartão</p>
+        <LoyaltyCard
+          cardName={form.cardName}
+          icon={form.icon}
+          accent={form.accent}
+          model={form.model}
+          balance={sampleBalance}
+          target={form.target}
+          progress={sampleBalance === null ? 0 : Math.min(100, Math.round((sampleBalance / Math.max(1, form.target)) * 100))}
+          reward={form.reward}
+          holder="Exemplo de cliente"
+        />
+      </div>
+
       <fieldset className="space-y-2">
         <legend className="mb-2 text-sm font-medium text-ink">Modelo</legend>
         {MODELS.map((m) => (
@@ -159,6 +254,38 @@ function ConfigForm({
 
       {form.model !== 'off' && (
         <>
+          <fieldset className="space-y-4 rounded-lg border border-blush p-4">
+            <legend className="px-1 text-sm font-medium text-ink">Aparência do cartão</legend>
+            <Field label="Nome do cartão" htmlFor="lo-card-name" hint="Como aparece para a cliente. Ex.: Clube da Lu">
+              <input id="lo-card-name" className={inputClass} maxLength={40} value={form.cardName} onChange={(e) => setForm({ ...form, cardName: e.target.value })} />
+            </Field>
+            <div>
+              <p className="mb-2 text-sm font-medium text-ink">Ícone</p>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(CARD_ICONS) as CardIconKey[]).map((key) => {
+                  const { Icon, label } = CARD_ICONS[key]
+                  const on = form.icon === key
+                  return (
+                    <button key={key} type="button" aria-label={label} aria-pressed={on} onClick={() => setForm({ ...form, icon: key })} className={`flex h-10 w-10 items-center justify-center rounded-lg border transition-colors ${on ? 'border-rose bg-blush-light text-wine' : 'border-blush bg-white text-ink/70 hover:border-rose/50'}`}>
+                      <Icon size={18} aria-hidden="true" />
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+            <div>
+              <p className="mb-2 text-sm font-medium text-ink">Cor</p>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(CARD_ACCENTS) as CardAccent[]).map((key) => {
+                  const on = form.accent === key
+                  return (
+                    <button key={key} type="button" aria-label={CARD_ACCENTS[key].label} aria-pressed={on} onClick={() => setForm({ ...form, accent: key })} className={`h-9 w-9 rounded-full border-2 transition ${CARD_ACCENTS[key].swatch} ${on ? 'border-ink ring-2 ring-rose/40' : 'border-white'}`} />
+                  )
+                })}
+              </div>
+            </div>
+          </fieldset>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label={form.model === 'visitas' ? 'Selos para recompensa' : 'Pontos para recompensa'} htmlFor="lo-target">
               <input id="lo-target" inputMode="numeric" className={inputClass} value={String(form.target)} onChange={(e) => setForm({ ...form, target: Number(e.target.value) })} />
@@ -169,6 +296,14 @@ function ConfigForm({
           </div>
           <Field label="Recompensa" htmlFor="lo-reward" hint="Ex.: Esmaltação de cortesia">
             <input id="lo-reward" className={inputClass} value={form.reward} onChange={(e) => setForm({ ...form, reward: e.target.value })} />
+          </Field>
+          <Field label="Serviço do prêmio (opcional)" htmlFor="lo-reward-service" hint="Se o prêmio for um serviço do catálogo, escolha aqui.">
+            <select id="lo-reward-service" className={inputClass} value={form.rewardServiceId} onChange={(e) => setForm({ ...form, rewardServiceId: e.target.value })}>
+              <option value="">Sem serviço vinculado</option>
+              {services.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
           </Field>
           {form.model === 'pontos' && (
             <Field label="Pontos a cada R$ 1" htmlFor="lo-ppr" hint="Ex.: 0,1 = 1 ponto a cada R$ 10. Pontos são arredondados para baixo por atendimento.">

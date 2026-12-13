@@ -5,7 +5,7 @@ import { authMessage, bookPublic, fetchPublicCatalog, loadWorkspace, logAccess, 
 import { LEGAL } from './legal'
 import { findConflict, formatDateBR, STATUS_LABEL } from './scheduling'
 import type { Appointment, AutomationConfig, CatalogTheme, Block, Business, Client, DB, Expense, HistoryEntry, LoyaltyConfig, LoyaltyMovement, Member, Payment, Review, Service, User } from './types'
-import { accrualFor, getLoyalty, hasAccrual, loyaltyBalance } from './loyalty'
+import { accrualFor, getLoyalty, hasAccrual, loyaltyBalance, newCardToken } from './loyalty'
 
 export type Result<T = void> = { ok: true; value: T } | { ok: false; error: string }
 
@@ -46,6 +46,8 @@ type Store = {
   updateExpense: (id: string, input: Omit<Expense, 'id' | 'businessId' | 'createdAt'>) => Result
   updateLoyalty: (config: LoyaltyConfig) => Result
   redeemReward: (clientId: string) => Result
+  ensureCardToken: (clientId: string) => string
+  regenerateCardToken: (clientId: string) => string
   addReview: (appointmentId: string, rating: number, comment: string) => Result
   respondReview: (id: string, response: string) => Result
   addMember: (input: Omit<Member, 'id' | 'businessId' | 'createdAt'>) => Result
@@ -535,6 +537,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return { ok: true, value: undefined }
   }, [])
 
+  const ensureCardToken: Store['ensureCardToken'] = useCallback((clientId) => {
+    const cur = dbRef.current.clients.find((c) => c.id === clientId)
+    if (cur?.loyaltyToken) return cur.loyaltyToken
+    const token = newCardToken()
+    setDb((prev) => ({ ...prev, clients: prev.clients.map((c) => (c.id === clientId ? { ...c, loyaltyToken: token } : c)) }))
+    return token
+  }, [])
+
+  const regenerateCardToken: Store['regenerateCardToken'] = useCallback((clientId) => {
+    const token = newCardToken()
+    setDb((prev) => ({ ...prev, clients: prev.clients.map((c) => (c.id === clientId ? { ...c, loyaltyToken: token } : c)) }))
+    return token
+  }, [])
+
   const redeemReward: Store['redeemReward'] = useCallback((clientId) => {
     const cur = dbRef.current
     const biz = ownBizNow()
@@ -698,6 +714,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     updateExpense,
     updateLoyalty,
     redeemReward,
+    ensureCardToken,
+    regenerateCardToken,
     addReview,
     respondReview,
     addMember,

@@ -9,6 +9,8 @@
   --color-blush-light: #fceaf0;
   --color-offwhite: #faf7f8;
   --color-ink: #351321;
+  --color-gold: #c9a24a; /* acento de cartão fidelidade */
+  --color-sage: #6f8f78; /* acento de cartão fidelidade */
 
   --font-display: "Montserrat", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;

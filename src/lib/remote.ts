@@ -1,5 +1,6 @@
 import type { User as AuthUser } from '@supabase/supabase-js'
 import { supabase } from './supabase'
+import type { CardAccent, CardIconKey, LoyaltyModel } from './types'
 import { defaultSchedule, digitsOnly, emptyDB, slugify } from './db'
 import type { Appointment, Block, Business, DB, Review, User } from './types'
 
@@ -210,4 +211,26 @@ export function buildExport(db: DB, consents: unknown[]) {
     equipe: own(db.members),
     automacoes: db.automations,
   }
+}
+
+export type LoyaltyCardView = {
+  cardName: string
+  icon: CardIconKey
+  accent: CardAccent
+  model: LoyaltyModel
+  target: number
+  reward: string
+  validityDays: number
+  firstName: string
+  balance: number | null
+  ready: boolean
+  progress: number
+  movements: { at: string; kind: 'acumulo' | 'resgate'; units: number; description: string }[]
+}
+
+/** Cartão da cliente pelo token pessoal. Devolve null se o token não existir. */
+export async function fetchLoyaltyCard(slug: string, token: string): Promise<LoyaltyCardView | null> {
+  const { data, error } = await supabase.rpc('get_loyalty_card', { p_slug: slug, p_token: token })
+  if (error) throw error
+  return (data as LoyaltyCardView | null) ?? null
 }
