@@ -17,6 +17,9 @@ import { AutomacoesPage } from './pages/Automacoes'
 import { InteligenciaPage } from './pages/Inteligencia'
 import { ImportarPage } from './pages/Importar'
 import { AparenciaCatalogoPage } from './pages/AparenciaCatalogo'
+import { MeuNegocioPage } from './pages/MeuNegocio'
+import { PreferenciasPage } from './pages/Preferencias'
+import { AssinaturaPage } from './pages/Assinatura'
 import { useStore } from './lib/store'
 import { Splash } from './components/Splash'
 import { SyncNotice } from './components/SyncNotice'
@@ -78,6 +81,9 @@ function AppRoutes() {
       <Route path="/inteligencia" element={pro(<InteligenciaPage />)} />
       <Route path="/importar" element={pro(<ImportarPage />)} />
       <Route path="/aparencia-catalogo" element={pro(<AparenciaCatalogoPage />)} />
+      <Route path="/meu-negocio" element={pro(<MeuNegocioPage />)} />
+      <Route path="/preferencias" element={pro(<PreferenciasPage />)} />
+      <Route path="/assinatura" element={pro(<AssinaturaPage />)} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

@@ -47,12 +47,12 @@ const NAV: NavGroup[] = [
   {
     title: 'Configurações',
     items: [
-      { label: 'Meu negócio', icon: Store },
+      { label: 'Meu negócio', icon: Store, to: '/meu-negocio' },
       { label: 'Página pública', icon: Globe, to: '/p/__slug__', external: true },
       { label: 'Aparência do catálogo', icon: Palette, to: '/aparencia-catalogo' },
       { label: 'Importar planilha', icon: Upload, to: '/importar' },
-      { label: 'Preferências', icon: SlidersHorizontal },
-      { label: 'Assinatura', icon: CreditCard },
+      { label: 'Preferências', icon: SlidersHorizontal, to: '/preferencias' },
+      { label: 'Assinatura', icon: CreditCard, to: '/assinatura' },
     ],
   },
 ]
