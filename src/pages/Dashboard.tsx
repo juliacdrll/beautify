@@ -32,42 +32,51 @@ function StatCard({ label, value, icon: Icon, hint }: { label: string; value: st
   )
 }
 
-const COMPACT_BRL = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 })
+// Cores do gráfico de pizza: do rosa claro ao vinho, com o mês atual em rosa forte.
+const PIE_COLORS = ['#f8d7e4', '#f0b8d0', '#e899bb', '#df7aa8', '#d63384', '#b52a6b', '#8e2254', '#6e1a42', '#4a0e28', '#c74d8a', '#a13a73', '#7a2a58']
 
-// Barras em HTML e flexbox: largura e altura se ajustam à tela.
-// No celular os valores de cada barra somem (não cabem); o mês atual aparece em destaque acima.
+function polar(cx: number, cy: number, r: number, angle: number) {
+  return { x: cx + r * Math.sin(angle), y: cy - r * Math.cos(angle) }
+}
+
+// Pizza em SVG com viewBox fixo: escala com a largura da tela. A legenda traz valor e percentual.
 function RevenueChart({ data }: { data: { label: string; value: number }[] }) {
-  const max = Math.max(1, ...data.map((d) => d.value))
-  const current = data[data.length - 1]
+  const total = data.reduce((acc, d) => acc + d.value, 0)
+  if (total <= 0) {
+    return <EmptyState title="Sem faturamento no período" description="Os pagamentos registrados aparecem aqui." />
+  }
+
+  const slices = data.map((d, i) => ({ ...d, color: PIE_COLORS[i % PIE_COLORS.length], isLast: i === data.length - 1 }))
+  let acc = 0
+  const paths = slices.map((sl) => {
+    const frac = sl.value / total
+    const start = acc * 2 * Math.PI
+    acc += frac
+    const end = acc * 2 * Math.PI
+    if (sl.value <= 0) return null
+    if (frac >= 0.9999) {
+      return <circle key={sl.label} cx="50" cy="50" r="46" fill={sl.color} />
+    }
+    const p0 = polar(50, 50, 46, start)
+    const p1 = polar(50, 50, 46, end)
+    const large = end - start > Math.PI ? 1 : 0
+    return <path key={sl.label} d={`M50,50 L${p0.x.toFixed(3)},${p0.y.toFixed(3)} A46,46 0 ${large} 1 ${p1.x.toFixed(3)},${p1.y.toFixed(3)} Z`} fill={sl.color} stroke="#fff" strokeWidth="0.8" />
+  })
+
   return (
-    <div role="img" aria-label="Faturamento dos últimos 12 meses" className="w-full">
-      {current && (
-        <p className="mb-3 text-sm text-ink sm:hidden">
-          <span className="font-semibold text-wine">{current.label}</span> · {formatBRL(current.value)}
-        </p>
-      )}
-      <div className="flex h-52 items-end gap-1.5 border-b border-blush sm:gap-2.5">
-        {data.map((d, i) => {
-          const isLast = i === data.length - 1
-          const pct = (d.value / max) * 100
-          return (
-            <div key={d.label + i} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end" title={`${d.label}: ${formatBRL(d.value)}`}>
-              {d.value > 0 && (
-                <span className="mb-1 hidden whitespace-nowrap text-xs font-semibold leading-none text-wine sm:block">{COMPACT_BRL.format(d.value)}</span>
-              )}
-              <div className={`w-full max-w-9 rounded-md ${isLast ? 'bg-rose' : 'bg-blush'}`} style={{ height: `${Math.max(pct, d.value > 0 ? 3 : 0)}%` }} />
-            </div>
-          )
-        })}
-      </div>
-      <div className="mt-2 flex gap-1.5 sm:gap-2.5">
-        {data.map((d, i) => (
-          <span key={d.label + i} className="min-w-0 flex-1 text-center text-xs text-ink/60">
-            <span className="sm:hidden">{d.label.charAt(0).toUpperCase()}</span>
-            <span className="hidden sm:inline">{d.label}</span>
-          </span>
+    <div className="grid gap-6 sm:grid-cols-[minmax(0,240px)_1fr] sm:items-center">
+      <svg viewBox="0 0 100 100" role="img" aria-label="Distribuição do faturamento dos últimos 12 meses" className="mx-auto w-full max-w-60">
+        {paths}
+      </svg>
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm md:grid-cols-3">
+        {slices.map((sl) => (
+          <li key={sl.label} className="flex min-w-0 items-center gap-2" title={`${sl.label}: ${formatBRL(sl.value)}`}>
+            <span className="size-3 shrink-0 rounded-sm" style={{ backgroundColor: sl.color }} aria-hidden="true" />
+            <span className={`min-w-0 truncate ${sl.isLast ? 'font-semibold text-wine' : 'text-ink/80'}`}>{sl.label}</span>
+            <span className="ml-auto shrink-0 text-xs text-ink/60">{Math.round((sl.value / total) * 100)}%</span>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   )
 }
