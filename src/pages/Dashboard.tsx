@@ -32,35 +32,43 @@ function StatCard({ label, value, icon: Icon, hint }: { label: string; value: st
   )
 }
 
+const COMPACT_BRL = new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 })
+
+// Barras em HTML e flexbox: largura e altura se ajustam à tela.
+// No celular os valores de cada barra somem (não cabem); o mês atual aparece em destaque acima.
 function RevenueChart({ data }: { data: { label: string; value: number }[] }) {
   const max = Math.max(1, ...data.map((d) => d.value))
-  const W = 560
-  const H = 190
-  // barras mais finas quando há 12 meses
-  const barW = data.length > 6 ? 30 : 56
-  const gap = (W - barW * data.length) / (data.length + 1)
+  const current = data[data.length - 1]
   return (
-    <svg viewBox={`0 0 ${W} ${H + 30}`} role="img" aria-label="Faturamento dos últimos 12 meses" className="w-full">
-      <line x1="0" x2={W} y1={H} y2={H} className="stroke-blush" strokeWidth="1" />
-      {data.map((d, i) => {
-        const h = (d.value / max) * (H - 24)
-        const x = gap + i * (barW + gap)
-        const isLast = i === data.length - 1
-        return (
-          <g key={d.label + i}>
-            <rect x={x} y={H - h} width={barW} height={Math.max(h, 2)} rx="6" className={isLast ? 'fill-rose' : 'fill-blush'} />
-            <text x={x + barW / 2} y={H + 20} textAnchor="middle" className="fill-ink/60 text-[12px]">
-              {d.label}
-            </text>
-            {d.value > 0 && (
-              <text x={x + barW / 2} y={H - h - 6} textAnchor="middle" className="fill-wine text-[11px] font-semibold">
-                {formatBRL(d.value).replace('R$', '').trim()}
-              </text>
-            )}
-          </g>
-        )
-      })}
-    </svg>
+    <div role="img" aria-label="Faturamento dos últimos 12 meses" className="w-full">
+      {current && (
+        <p className="mb-3 text-sm text-ink sm:hidden">
+          <span className="font-semibold text-wine">{current.label}</span> · {formatBRL(current.value)}
+        </p>
+      )}
+      <div className="flex h-52 items-end gap-1.5 border-b border-blush sm:gap-2.5">
+        {data.map((d, i) => {
+          const isLast = i === data.length - 1
+          const pct = (d.value / max) * 100
+          return (
+            <div key={d.label + i} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end" title={`${d.label}: ${formatBRL(d.value)}`}>
+              {d.value > 0 && (
+                <span className="mb-1 hidden whitespace-nowrap text-xs font-semibold leading-none text-wine sm:block">{COMPACT_BRL.format(d.value)}</span>
+              )}
+              <div className={`w-full max-w-9 rounded-md ${isLast ? 'bg-rose' : 'bg-blush'}`} style={{ height: `${Math.max(pct, d.value > 0 ? 3 : 0)}%` }} />
+            </div>
+          )
+        })}
+      </div>
+      <div className="mt-2 flex gap-1.5 sm:gap-2.5">
+        {data.map((d, i) => (
+          <span key={d.label + i} className="min-w-0 flex-1 text-center text-xs text-ink/60">
+            <span className="sm:hidden">{d.label.charAt(0).toUpperCase()}</span>
+            <span className="hidden sm:inline">{d.label}</span>
+          </span>
+        ))}
+      </div>
+    </div>
   )
 }
 
