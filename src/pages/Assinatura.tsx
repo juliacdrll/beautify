@@ -2,6 +2,9 @@ import { Check } from 'lucide-react'
 import { AppShell } from '../components/AppShell'
 import { Badge, Card } from '../components/ui'
 
+// Link de pagamento do Mercado Pago para contratar o BEAUTIFY
+const LINK_PAGAMENTO = 'https://link.mercadopago.com.br/beautify02'
+
 const PLANOS = [
   {
     nome: 'Essencial',
@@ -23,7 +26,17 @@ export function AssinaturaPage() {
           <p className="text-sm text-ink/60">Plano atual</p>
           <p className="text-lg font-semibold text-wine">Período de teste</p>
         </div>
-        <Badge tone="rose">Sem cobrança nesta versão</Badge>
+        <div className="flex flex-wrap items-center gap-3">
+          <Badge tone="rose">Pagamento seguro pelo Mercado Pago</Badge>
+          <a
+            href={LINK_PAGAMENTO}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex h-10 items-center justify-center rounded-lg bg-rose px-4 text-sm font-medium text-white transition-colors hover:bg-[#bd2a74]"
+          >
+            Assinar agora
+          </a>
+        </div>
       </Card>
 
       <div className="grid gap-5 md:grid-cols-2">
@@ -39,9 +52,6 @@ export function AssinaturaPage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-6 rounded-lg bg-offwhite px-3 py-2 text-xs text-ink/60">
-              Contratação disponível quando a cobrança for ligada. Os valores ainda não foram definidos.
-            </p>
           </Card>
         ))}
       </div>
