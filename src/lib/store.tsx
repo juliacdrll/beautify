@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { buildDemoData, digitsOnly, emptyDB, nowISO, todayISO, uid } from './db'
 import { supabase } from './supabase'
-import { authMessage, bookPublic, fetchPublicCatalog, loadWorkspace, pushChanges } from './remote'
+import { authMessage, bookPublic, fetchPublicCatalog, loadWorkspace, logAccess, pushChanges } from './remote'
+import { LEGAL } from './legal'
 import { findConflict, formatDateBR, STATUS_LABEL } from './scheduling'
 import type { Appointment, AutomationConfig, CatalogTheme, Block, Business, Client, DB, Expense, HistoryEntry, LoyaltyConfig, LoyaltyMovement, Member, Payment, Review, Service, User } from './types'
 import { accrualFor, getLoyalty, hasAccrual, loyaltyBalance } from './loyalty'
@@ -27,7 +28,7 @@ type Store = {
   syncStatus: SyncStatus
   user: User | null
   business: Business | null
-  signUp: (input: { name: string; email: string; phone: string; password: string; businessName: string }) => Promise<Result<{ needsConfirmation: boolean }>>
+  signUp: (input: { name: string; email: string; phone: string; password: string; businessName: string; acceptedTerms: boolean }) => Promise<Result<{ needsConfirmation: boolean }>>
   signIn: (email: string, password: string) => Promise<Result<Business | null>>
   signOut: () => void
   updateBusiness: (patch: Partial<Business>) => void
@@ -99,7 +100,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let alive = true
     supabase.auth.getSession().then(async ({ data }) => {
       try {
-        if (data.session?.user) await loadForUser(data.session.user)
+        if (data.session?.user) {
+          await loadForUser(data.session.user)
+          logAccess('sessao')
+        }
       } catch (err) {
         console.error('[beautify] falha ao carregar os dados', err)
       } finally {
@@ -144,8 +148,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const ownBusinessId = (prev: DB) => prev.businesses.find((b) => b.ownerId === prev.sessionUserId)?.id
 
   const signUp: Store['signUp'] = useCallback(
-    async ({ name, email, phone, password, businessName }) => {
+    async ({ name, email, phone, password, businessName, acceptedTerms }) => {
       const cleanPhone = digitsOnly(phone)
+      if (!acceptedTerms) return { ok: false, error: 'Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.' }
       if (!/^\S+@\S+\.\S+$/.test(email.trim())) return { ok: false, error: 'Informe um e-mail válido.' }
       if (cleanPhone.length < 10) return { ok: false, error: 'Informe um telefone válido com DDD.' }
       if (password.length < 6) return { ok: false, error: 'A senha deve ter pelo menos 6 caracteres.' }
@@ -153,7 +158,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         email: email.trim(),
         password,
         options: {
-          data: { name: name.trim(), phone: cleanPhone, business_name: businessName.trim() },
+          // As versões aceitas ficam na conta e o banco guarda a prova do aceite (tabela consents)
+          data: {
+            name: name.trim(),
+            phone: cleanPhone,
+            business_name: businessName.trim(),
+            terms_version: LEGAL.termsVersion,
+            privacy_version: LEGAL.privacyVersion,
+            terms_accepted_at: new Date().toISOString(),
+          },
           emailRedirectTo: `${window.location.origin}/onboarding`,
         },
       })
@@ -161,6 +174,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // E-mail já cadastrado: o Supabase responde sem erro, mas sem identidades
       if (data.user && data.user.identities?.length === 0) return { ok: false, error: 'Já existe uma conta com este e-mail.' }
       if (!data.session || !data.user) return { ok: true, value: { needsConfirmation: true } }
+      logAccess('cadastro')
       try {
         await loadForUser(data.user)
       } catch {
@@ -175,6 +189,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async (email, password) => {
       const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
       if (error) return { ok: false, error: authMessage(error.message) }
+      logAccess('login')
       try {
         const next = await loadForUser(data.user)
         return { ok: true, value: next.businesses[0] ?? null }

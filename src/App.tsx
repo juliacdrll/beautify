@@ -20,6 +20,9 @@ import { AparenciaCatalogoPage } from './pages/AparenciaCatalogo'
 import { MeuNegocioPage } from './pages/MeuNegocio'
 import { PreferenciasPage } from './pages/Preferencias'
 import { AssinaturaPage } from './pages/Assinatura'
+import { PrivacidadeDadosPage } from './pages/PrivacidadeDados'
+import { CookiesPage, PrivacyPage, TermsPage } from './pages/Legal'
+import { CookieNotice } from './components/CookieNotice'
 import { useStore } from './lib/store'
 import { Splash } from './components/Splash'
 import { SyncNotice } from './components/SyncNotice'
@@ -45,7 +48,7 @@ export default function App() {
   const { ready } = useStore()
   const { pathname } = useLocation()
   // A página pública é da profissional: abre direto, sem a abertura da marca BEAUTIFY
-  const isPublic = pathname.startsWith('/p/')
+  const isPublic = pathname.startsWith('/p/') || ['/termos', '/privacidade', '/cookies'].includes(pathname)
   const [showSplash] = useState(!isPublic)
 
   if (!ready && !showSplash) return null
@@ -55,6 +58,7 @@ export default function App() {
       {showSplash && <Splash ready={ready} />}
       {ready && <AppRoutes />}
       <SyncNotice />
+      {ready && <CookieNotice />}
     </>
   )
 }
@@ -66,6 +70,9 @@ function AppRoutes() {
       <Route path="/cadastro" element={<SignupPage />} />
       <Route path="/onboarding" element={<RequireUser><OnboardingPage /></RequireUser>} />
       <Route path="/p/:slug" element={<PublicPage />} />
+      <Route path="/termos" element={<TermsPage />} />
+      <Route path="/privacidade" element={<PrivacyPage />} />
+      <Route path="/cookies" element={<CookiesPage />} />
       <Route path="/" element={pro(<DashboardPage />)} />
       <Route path="/agenda" element={pro(<AgendaPage />)} />
       <Route path="/clientes" element={pro(<ClientesPage />)} />
@@ -84,6 +91,7 @@ function AppRoutes() {
       <Route path="/meu-negocio" element={pro(<MeuNegocioPage />)} />
       <Route path="/preferencias" element={pro(<PreferenciasPage />)} />
       <Route path="/assinatura" element={pro(<AssinaturaPage />)} />
+      <Route path="/privacidade-e-dados" element={pro(<PrivacidadeDadosPage />)} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

@@ -76,3 +76,32 @@
     transform: translateX(300%);
   }
 }
+
+/* Barra de rolagem minimalista */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(74 14 40 / 0.22) transparent;
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgb(74 14 40 / 0.22);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgb(74 14 40 / 0.4);
+}
+.sidebar-scroll {
+  scrollbar-color: rgb(252 234 240 / 0.18) transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgb(252 234 240 / 0.18);
+}
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgb(252 234 240 / 0.32);
+}

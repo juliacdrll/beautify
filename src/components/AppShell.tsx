@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { LogOut, Menu, X, Lock, LayoutDashboard, CalendarDays, Users, Heart, Star, Scissors, Wallet, BarChart3, UsersRound, Sparkles, Zap, Store, Globe, SlidersHorizontal, CreditCard, Repeat, Upload, Palette } from 'lucide-react'
+import { LogOut, Menu, X, Lock, LayoutDashboard, CalendarDays, Users, Heart, Star, Scissors, Wallet, BarChart3, UsersRound, Sparkles, Zap, Store, Globe, SlidersHorizontal, CreditCard, Repeat, Upload, Palette, ShieldCheck } from 'lucide-react'
 import { LogoMark } from './Brand'
 import { IconButton } from './ui'
 import { useStore } from '../lib/store'
@@ -53,6 +53,7 @@ const NAV: NavGroup[] = [
       { label: 'Importar planilha', icon: Upload, to: '/importar' },
       { label: 'Preferências', icon: SlidersHorizontal, to: '/preferencias' },
       { label: 'Assinatura', icon: CreditCard, to: '/assinatura' },
+      { label: 'Privacidade e dados', icon: ShieldCheck, to: '/privacidade-e-dados' },
     ],
   },
 ]
@@ -80,7 +81,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       </div>
 
-      <nav aria-label="Menu principal" className="flex-1 space-y-5 overflow-y-auto px-3 pb-4">
+      <nav aria-label="Menu principal" className="sidebar-scroll flex-1 space-y-5 overflow-y-auto px-3 pb-4">
         {NAV.map((group) => (
           <div key={group.title}>
             <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-blush/50">{group.title}</p>
@@ -142,7 +143,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         ))}
       </nav>
 
-      <div className="border-t border-white/10 px-4 py-4">
+      <div className="space-y-3 border-t border-white/10 px-4 py-4">
         <div className="flex items-center gap-3">
           <div
             aria-hidden
@@ -154,17 +155,18 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             <p className="truncate text-sm font-medium text-white">{user?.name}</p>
             <p className="text-xs text-blush/60">Proprietária</p>
           </div>
-          <IconButton
-            label="Sair da conta"
-            variant="ghost"
-            className="text-blush hover:bg-white/10 hover:text-white active:bg-white/15"
-            icon={<LogOut className="size-4" aria-hidden />}
-            onClick={() => {
-              signOut()
-              navigate('/entrar')
-            }}
-          />
         </div>
+        <button
+          type="button"
+          onClick={() => {
+            signOut()
+            navigate('/entrar')
+          }}
+          className="flex w-full items-center justify-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-blush/80 transition-colors hover:border-white/20 hover:bg-white/5 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-rose/40"
+        >
+          <LogOut className="size-4" aria-hidden />
+          Sair
+        </button>
       </div>
     </div>
   )

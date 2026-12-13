@@ -31,6 +31,11 @@ function AuthLayout({ title, description, children, footer }: { title: string; d
           <p className="mb-8 mt-2 text-sm text-ink/70">{description}</p>
           {children}
           <div className="mt-8 text-center text-sm text-ink/70">{footer}</div>
+          <nav aria-label="Documentos legais" className="mt-6 flex justify-center gap-4 text-xs text-ink/50">
+            <Link to="/termos" className="hover:text-wine hover:underline">Termos de Uso</Link>
+            <Link to="/privacidade" className="hover:text-wine hover:underline">Privacidade</Link>
+            <Link to="/cookies" className="hover:text-wine hover:underline">Cookies</Link>
+          </nav>
         </div>
       </main>
     </div>
@@ -93,6 +98,7 @@ export function SignupPage() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [sentTo, setSentTo] = useState('')
+  const [accepted, setAccepted] = useState(false)
 
   if (user) return <Navigate to="/onboarding" replace />
 
@@ -119,8 +125,9 @@ export function SignupPage() {
     e.preventDefault()
     setError('')
     if (!form.name.trim() || !form.businessName.trim()) return setError('Preencha nome e nome do negócio.')
+    if (!accepted) return setError('Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.')
     setLoading(true)
-    const res = await signUp(form)
+    const res = await signUp({ ...form, acceptedTerms: accepted })
     setLoading(false)
     if (!res.ok) return setError(res.error)
     if (res.value.needsConfirmation) return setSentTo(form.email.trim())
@@ -156,8 +163,29 @@ export function SignupPage() {
         <Field label="Senha" htmlFor="password" hint="Mínimo de 6 caracteres.">
           <input id="password" type="password" className={inputClass} autoComplete="new-password" value={form.password} onChange={set('password')} />
         </Field>
+        <label className="flex items-start gap-3 rounded-lg border border-blush bg-offwhite/60 p-3 text-sm leading-relaxed text-ink/80">
+          <input
+            type="checkbox"
+            required
+            aria-required="true"
+            className="mt-0.5 size-4 shrink-0 accent-rose"
+            checked={accepted}
+            onChange={(e) => setAccepted(e.target.checked)}
+          />
+          <span>
+            Tenho 18 anos ou mais, li e aceito os{' '}
+            <Link to="/termos" target="_blank" className="font-medium text-rose underline">
+              Termos de Uso
+            </Link>{' '}
+            e a{' '}
+            <Link to="/privacidade" target="_blank" className="font-medium text-rose underline">
+              Política de Privacidade
+            </Link>
+            .
+          </span>
+        </label>
         {error && <Feedback tone="error">{error}</Feedback>}
-        <Button type="submit" size="lg" loading={loading} className="w-full">
+        <Button type="submit" size="lg" loading={loading} disabled={!accepted} className="w-full">
           Criar conta
         </Button>
       </form>

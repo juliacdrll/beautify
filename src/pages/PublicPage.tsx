@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import { Check, Clock, MapPin, Search, Star } from 'lucide-react'
 import { LogoMark } from '../components/Brand'
 import { RATIO_CSS, cardStyle, pageStyle, themeOf } from '../lib/catalogTheme'
@@ -204,8 +204,18 @@ export function PublicPage() {
           </section>
         )}
 
-        <footer className="flex flex-col items-center gap-3 pt-10 text-center text-xs text-ink/50">
+        <footer className="flex flex-col items-center gap-2 pt-10 text-center text-xs text-ink/50">
           <p>{business.name} · agendamento online</p>
+          <p>
+            Tecnologia BEAUTIFY ·{' '}
+            <Link to="/privacidade" target="_blank" className="hover:underline">
+              Privacidade
+            </Link>{' '}
+            ·{' '}
+            <Link to="/termos" target="_blank" className="hover:underline">
+              Termos
+            </Link>
+          </p>
         </footer>
       </main>
 
@@ -339,6 +349,14 @@ function BookingDialog({ slug, business, db, service, onClose }: { slug: string;
                 <input type="checkbox" className="mt-1 size-4 accent-rose" checked={form.consent} onChange={(e) => setForm({ ...form, consent: e.target.checked })} />
                 <span>Autorizo o contato pelo WhatsApp para confirmação e lembretes deste atendimento.</span>
               </label>
+              <p className="text-xs leading-relaxed text-ink/60">
+                Seu nome e telefone serão usados por <strong className="font-medium text-ink/80">{business.name}</strong> só para cuidar deste agendamento e
+                do seu atendimento. Para pedir acesso, correção ou exclusão dos seus dados, fale com o estabelecimento. Veja a{' '}
+                <Link to="/privacidade" target="_blank" className="text-rose underline">
+                  Política de Privacidade
+                </Link>
+                .
+              </p>
               {error && <Feedback tone="error">{error}</Feedback>}
               <div className="flex justify-end">
                 <Button type="submit" size="lg" loading={sending}>Solicitar agendamento</Button>

@@ -170,7 +170,44 @@ export function authMessage(message: string) {
   if (m.includes('email not confirmed')) return 'Confirme seu e-mail pelo link que enviamos antes de entrar.'
   if (m.includes('already registered') || m.includes('already been registered')) return 'Já existe uma conta com este e-mail.'
   if (m.includes('password')) return 'A senha deve ter pelo menos 6 caracteres.'
+  if (m.includes('database error saving new user') || m.includes('termos de uso')) return 'Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.'
   if (m.includes('rate limit') || m.includes('too many')) return 'Muitas tentativas seguidas. Espere alguns minutos e tente de novo.'
   if (m.includes('email')) return 'Informe um e-mail válido.'
   return 'Não foi possível concluir agora. Tente de novo.'
+}
+
+/** Registro de acesso (Marco Civil, art. 15). Falha aqui não impede o uso do app. */
+export function logAccess(event: 'login' | 'cadastro' | 'sessao') {
+  void supabase.rpc('log_access', { p_event: event }).then(({ error }) => {
+    if (error) console.error('[beautify] falha ao registrar acesso', error)
+  })
+}
+
+/** Exclui a conta da profissional logada e, em cascata, todos os dados do negócio. */
+export async function deleteMyAccount() {
+  const { error } = await supabase.rpc('delete_my_account')
+  if (error) throw error
+  await supabase.auth.signOut({ scope: 'local' })
+}
+
+/** Cópia de todos os dados do negócio da profissional (portabilidade, LGPD art. 18, V). */
+export function buildExport(db: DB, consents: unknown[]) {
+  const business = db.businesses.find((b) => b.ownerId === db.sessionUserId)
+  const own = <T extends { businessId?: string }>(rows: T[]) => rows.filter((r) => !business || r.businessId === undefined || r.businessId === business.id)
+  const user = db.users[0]
+  return {
+    geradoEm: new Date().toISOString(),
+    conta: user ? { id: user.id, nome: user.name, email: user.email, telefone: user.phone, criadaEm: user.createdAt } : null,
+    aceites: consents,
+    negocio: business ?? null,
+    clientes: own(db.clients),
+    agendamentos: own(db.appointments),
+    pagamentos: own(db.payments),
+    bloqueios: own(db.blocks),
+    despesas: own(db.expenses),
+    avaliacoes: own(db.reviews),
+    fidelidade: own(db.loyaltyMovements),
+    equipe: own(db.members),
+    automacoes: db.automations,
+  }
 }
