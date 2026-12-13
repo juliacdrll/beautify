@@ -143,7 +143,7 @@ export function PublicPage() {
         </div>
 
         {categories.length > 1 && (
-          <div role="group" aria-label="Categorias" className="flex flex-wrap gap-2">
+          <div role="group" aria-label="Categorias" className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden">
             <Chip on={category === ''} onClick={() => setCategory('')}>Todos</Chip>
             {categories.map((c) => (
               <Chip key={c} on={category === c} onClick={() => setCategory(c)}>{specialtyLabel(c)}</Chip>
@@ -166,15 +166,19 @@ export function PublicPage() {
               <li key={s.id}>
                 <article className="flex h-full flex-col overflow-hidden p-5 transition-shadow hover:shadow-md" style={cardStyle(theme)}>
                   {s.photo && <img src={s.photo} alt={s.name} loading="lazy" className="-mx-5 -mt-5 mb-4 w-[calc(100%+2.5rem)] max-w-none object-cover" style={{ aspectRatio: RATIO_CSS[theme.imageRatio] }} />}
-                  <div className="flex items-start justify-between gap-3">
-                    <span className="rounded-md bg-blush-light px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-wine">{specialtyLabel(s.category)}</span>
-                    {s.requiresDeposit && <span className="text-[11px] text-ink/60">sinal exigido</span>}
-                  </div>
-                  <h3 className="mt-3 text-lg leading-snug">{s.name}</h3>
+                  {/* A categoria já aparece no título da seção; o selo só volta quando os títulos estão ocultos */}
+                  {(!theme.showCategoryTitles || s.requiresDeposit) && (
+                    <div className="mb-3 flex items-start justify-between gap-3">
+                      {!theme.showCategoryTitles && <span className="rounded-md bg-blush-light px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-wine">{specialtyLabel(s.category)}</span>}
+                      {s.requiresDeposit && <span className="ml-auto text-[11px] text-ink/60">sinal exigido</span>}
+                    </div>
+                  )}
+                  <h3 className="text-lg leading-snug">{s.name}</h3>
                   {theme.showDescription && s.description && <p className="mt-1 line-clamp-2 text-sm opacity-75">{s.description}</p>}
-                  <p className="mt-3 flex items-center gap-1.5 text-xs text-ink/60">
-                    <Clock className="size-3.5" aria-hidden /> {s.duration} min{s.prepTime ? ` + ${s.prepTime} min de preparação` : ''}
-                    {s.interval > 0 && <span> · retorno em {s.interval} dias</span>}
+                  <p className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-ink/60">
+                    <Clock className="size-3.5 shrink-0" aria-hidden />
+                    <span>{s.duration} min{s.prepTime ? ` + ${s.prepTime} min de preparação` : ''}</span>
+                    {s.interval > 0 && <span>· retorno em {s.interval} dias</span>}
                   </p>
                   <div className="mt-auto flex items-end justify-between gap-3 pt-5">
                     <p className="font-display text-2xl font-semibold" style={{ color: theme.primary }}>{formatBRL(s.price)}</p>
@@ -226,7 +230,7 @@ export function PublicPage() {
 
 function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={`rounded-full border px-4 py-1.5 text-sm transition-colors ${on ? 'border-wine bg-wine text-blush-light' : 'border-blush bg-white text-ink/80 hover:border-rose/50'}`}>
+    <button type="button" aria-pressed={on} onClick={onClick} className={`shrink-0 rounded-full border px-4 py-1.5 text-sm transition-colors ${on ? 'border-wine bg-wine text-blush-light' : 'border-blush bg-white text-ink/80 hover:border-rose/50'}`}>
       {children}
     </button>
   )

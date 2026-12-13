@@ -114,3 +114,17 @@ export function computeMetrics(db: DB, business: Business): Metrics {
 
 export const formatBRL = (v: number) =>
   v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+
+// Telefone para leitura: (11) 99900-0010. Números fora do padrão aparecem como vieram.
+export function formatPhone(raw: string) {
+  const d = raw.replace(/\D/g, '')
+  if (d.length === 11) return `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`
+  if (d.length === 10) return `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}`
+  return raw
+}
+
+// Data curta (dd/mm) para espaços apertados, como a lista de clientes no celular
+export const formatDayMonth = (iso: string) => {
+  const [, m, d] = iso.split('-')
+  return `${d}/${m}`
+}

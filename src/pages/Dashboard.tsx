@@ -19,15 +19,15 @@ const STATUS: Record<AppointmentStatus, { label: string; tone: 'neutral' | 'rose
 
 function StatCard({ label, value, icon: Icon, hint }: { label: string; value: string; icon: typeof Users; hint?: string }) {
   return (
-    <Card className="p-5">
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-sm text-ink/70">{label}</p>
-        <span className="grid size-9 place-items-center rounded-lg bg-blush-light text-wine">
+    <Card className="p-4 sm:p-5">
+      <div className="flex items-start justify-between gap-2 sm:gap-3">
+        <p className="text-xs leading-snug text-ink/70 sm:text-sm">{label}</p>
+        <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-blush-light text-wine sm:size-9">
           <Icon className="size-4" aria-hidden />
         </span>
       </div>
-      <p className="mt-3 font-display text-2xl font-semibold text-wine">{value}</p>
-      {hint && <p className="mt-1 text-xs text-ink/60">{hint}</p>}
+      <p className="mt-2 font-display text-xl font-semibold tabular-nums text-wine sm:mt-3 sm:text-2xl">{value}</p>
+      {hint && <p className="mt-1 text-[11px] leading-snug text-ink/60 sm:text-xs">{hint}</p>}
     </Card>
   )
 }
@@ -136,7 +136,7 @@ export function DashboardPage() {
         </Card>
       )}
 
-      <section aria-label="Indicadores principais" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <section aria-label="Indicadores principais" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
         <StatCard label="Agendamentos de hoje" value={String(m.todayAppointments.length)} icon={CalendarDays} />
         <StatCard label="Faturamento do mês" value={formatBRL(m.monthRevenue)} icon={Wallet} />
         <StatCard label="Clientes atendidas no mês" value={String(m.monthClientsServed)} icon={Users} />

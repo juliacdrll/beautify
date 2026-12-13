@@ -98,7 +98,9 @@ export function FloatingActionButton({ label, onClick, className = '' }: { label
 
 // ---------- Superfícies e formulários ----------
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-xl border border-blush bg-white p-5 shadow-sm ${className}`}>{children}</section>
+  // Se a tela pedir outro espaçamento interno (p-0, p-3...), ele substitui o padrão em vez de competir com ele
+  const customPadding = /(^|\s)p-\S+/.test(className)
+  return <section className={`rounded-xl border border-blush bg-white shadow-sm ${customPadding ? '' : 'p-5'} ${className}`}>{children}</section>
 }
 
 export const inputClass =

@@ -72,6 +72,10 @@ export function AgendaPage() {
         ? `${formatDateBR(weekStart(cursor))} – ${formatDateBR(addDays(weekStart(cursor), 6))}`
         : monthLabel(cursor)
 
+  // Versão curta para o celular (07/12 – 13/12), sem o ano
+  const dm = (iso: string) => iso.split('-').slice(1).reverse().join('/')
+  const shortRangeLabel = view === 'semana' ? `${dm(weekStart(cursor))} – ${dm(addDays(weekStart(cursor), 6))}` : view === 'dia' ? dm(cursor) : rangeLabel
+
   const dayItems = (date: string) => ({
     appts: appointments.filter((a) => a.date === date).sort((a, b) => a.time.localeCompare(b.time)),
     blocks: blocks.filter((b) => b.date === date).sort((a, b) => a.start.localeCompare(b.start)),
@@ -92,13 +96,16 @@ export function AgendaPage() {
       }
     >
       <div className="mb-5 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <IconButton label="Anterior" onClick={() => goto(-1)} icon={<ChevronLeft className="size-5" aria-hidden />} />
           <IconButton label="Próximo" onClick={() => goto(1)} icon={<ChevronRight className="size-5" aria-hidden />} />
           <Button variant="secondary" size="sm" onClick={() => setCursor(todayISO())}>
             Hoje
           </Button>
-          <p className="ml-2 font-display text-base font-semibold capitalize text-wine">{rangeLabel}</p>
+          <p aria-live="polite" className="ml-1 font-display text-base font-semibold capitalize text-wine sm:ml-2">
+            <span className="sm:hidden">{shortRangeLabel}</span>
+            <span className="hidden sm:inline">{rangeLabel}</span>
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <div role="group" aria-label="Visualização" className="inline-flex rounded-lg border border-blush bg-white p-1">
@@ -114,7 +121,7 @@ export function AgendaPage() {
               </button>
             ))}
           </div>
-          <select aria-label="Filtrar por serviço" className={`${inputClass} w-auto min-w-48`} value={serviceFilter} onChange={(e) => setServiceFilter(e.target.value)}>
+          <select aria-label="Filtrar por serviço" className={`${inputClass} w-full sm:w-auto sm:min-w-48`} value={serviceFilter} onChange={(e) => setServiceFilter(e.target.value)}>
             <option value="">Todos os serviços</option>
             {business.services.map((s) => (
               <option key={s.id} value={s.id}>
@@ -152,12 +159,17 @@ export function AgendaPage() {
             const dayKey = weekdayKey(date)
             const open = business.schedule[dayKey].open
             return (
-              <Card key={date} className={`min-h-40 p-3 ${date === todayISO() ? 'ring-2 ring-rose/40' : ''}`}>
+              <Card key={date} className={`p-3 md:min-h-40 ${date === todayISO() ? 'ring-2 ring-rose/40' : ''}`}>
                 <button type="button" onClick={() => { setCursor(date); setView('dia') }} className="mb-2 flex w-full items-baseline justify-between text-left">
                   <span className="text-xs font-semibold uppercase tracking-wide text-ink/60">{WEEKDAYS.find((w) => w.key === dayKey)?.label.slice(0, 3)}</span>
                   <span className="font-display text-lg font-semibold text-wine">{dd}</span>
                 </button>
                 {!open && <p className="mb-2 text-xs text-ink/50">Folga</p>}
+                {open && items.appts.length === 0 && items.blocks.length === 0 && (
+                  <button type="button" onClick={() => setNewOpen({ date })} className="w-full rounded-md border border-dashed border-blush px-2 py-1.5 text-left text-xs text-ink/50 transition-colors hover:border-rose/50 hover:text-rose">
+                    Livre · agendar
+                  </button>
+                )}
                 <ul className="space-y-1.5">
                   {items.appts.map((a) => (
                     <li key={a.id}>

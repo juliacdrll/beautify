@@ -5,7 +5,7 @@ import { AppShell } from '../components/AppShell'
 import { ClientForm } from '../components/ClientForm'
 import { Modal } from '../components/Modal'
 import { Badge, Button, Card, EmptyState, Feedback, inputClass } from '../components/ui'
-import { formatBRL } from '../lib/metrics'
+import { formatBRL, formatDayMonth, formatPhone } from '../lib/metrics'
 import { addDays, todayISO } from '../lib/db'
 import { useStore } from '../lib/store'
 import { fieldsForSpecialty } from '../lib/technical'
@@ -119,17 +119,28 @@ export function ClientesPage() {
                 <button
                   type="button"
                   onClick={() => navigate(`/clientes/${client.id}`)}
-                  className="grid w-full grid-cols-1 gap-2 px-5 py-4 text-left transition-colors hover:bg-blush-light/60 md:grid-cols-[2fr_1fr_1fr_0.8fr_1fr_1fr] md:items-center md:gap-4"
+                  className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-blush-light/60 md:grid md:grid-cols-[2fr_1fr_1fr_0.8fr_1fr_1fr] md:gap-4 md:px-5 md:py-4"
                 >
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium text-ink">{client.name}</span>
-                    <span className="text-xs text-ink/60">{client.phone}</span>
+                  <span className="flex min-w-0 flex-1 items-center gap-3">
+                    <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-full bg-blush-light font-display text-xs font-semibold text-wine">
+                      {client.name.trim().charAt(0).toUpperCase()}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium text-ink">{client.name}</span>
+                      <span className="block text-xs text-ink/60">{formatPhone(client.phone)}</span>
+                      {/* Resumo com rótulos, só no celular (no computador cada dado tem a sua coluna) */}
+                      <span className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-ink/70 md:hidden">
+                        <span>{stats.visits} {stats.visits === 1 ? 'visita' : 'visitas'}</span>
+                        {stats.lastVisit && <span>Última: {formatDayMonth(stats.lastVisit)}</span>}
+                        {stats.nextAppt && <span className="font-medium text-rose">Próxima: {formatDayMonth(stats.nextAppt.date)} {stats.nextAppt.time}</span>}
+                      </span>
+                    </span>
                   </span>
-                  <span className="text-sm text-ink/80">{stats.lastVisit ? formatDateBR(stats.lastVisit) : '—'}</span>
-                  <span className="text-sm text-ink/80">{stats.nextAppt ? `${formatDateBR(stats.nextAppt.date)} ${stats.nextAppt.time}` : '—'}</span>
-                  <span className="text-sm text-ink/80">{stats.visits}</span>
-                  <span className="text-sm text-ink/80">{stats.frequencyDays ? `a cada ${stats.frequencyDays} dias` : '—'}</span>
-                  <span className="text-sm font-medium text-wine md:text-right">{formatBRL(stats.total)}</span>
+                  <span className="hidden text-sm text-ink/80 md:block">{stats.lastVisit ? formatDateBR(stats.lastVisit) : '—'}</span>
+                  <span className="hidden text-sm text-ink/80 md:block">{stats.nextAppt ? `${formatDateBR(stats.nextAppt.date)} ${stats.nextAppt.time}` : '—'}</span>
+                  <span className="hidden text-sm text-ink/80 md:block">{stats.visits}</span>
+                  <span className="hidden text-sm text-ink/80 md:block">{stats.frequencyDays ? `a cada ${stats.frequencyDays} dias` : '—'}</span>
+                  <span className="shrink-0 text-sm font-medium tabular-nums text-wine md:text-right">{formatBRL(stats.total)}</span>
                 </button>
               </li>
             ))}
@@ -244,7 +255,7 @@ export function ClienteDetalhePage() {
             <Card>
               <h2 className="mb-4 text-base">Dados pessoais e preferências</h2>
               <dl className="grid gap-3 text-sm">
-                <Row k="Telefone" v={client.phone} />
+                <Row k="Telefone" v={formatPhone(client.phone)} />
                 <Row k="E-mail" v={client.email || '—'} />
                 <Row k="Nascimento" v={client.birthDate ? formatDateBR(client.birthDate) : '—'} />
                 <Row k="Dias preferidos" v={client.preferredDays.length ? WEEKDAYS.filter((d) => client.preferredDays.includes(d.key)).map((d) => d.label).join(', ') : '—'} />

@@ -127,8 +127,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
                       end
                       onClick={onNavigate}
                       className={({ isActive }) =>
-                        `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
-                          isActive ? 'bg-rose/15 text-white' : 'text-blush/80 hover:bg-white/5 hover:text-white'
+                        `relative flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${
+                          isActive
+                            ? 'bg-rose/15 font-medium text-white before:absolute before:inset-y-2 before:left-0 before:w-0.5 before:rounded-full before:bg-rose'
+                            : 'text-blush/80 hover:bg-white/5 hover:text-white'
                         }`
                       }
                     >
@@ -172,6 +174,54 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
+// Atalhos da barra inferior no celular: as telas usadas no dia a dia, com um toque.
+// O restante do menu fica em "Mais".
+const BOTTOM_NAV: { label: string; icon: LucideIcon; to: string }[] = [
+  { label: 'Início', icon: LayoutDashboard, to: '/' },
+  { label: 'Agenda', icon: CalendarDays, to: '/agenda' },
+  { label: 'Clientes', icon: Users, to: '/clientes' },
+  { label: 'Fidelidade', icon: Heart, to: '/fidelidade' },
+]
+
+function BottomNav({ onMore }: { onMore: () => void }) {
+  const item = 'flex flex-1 flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium transition-colors'
+  return (
+    <nav
+      aria-label="Atalhos"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-blush bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+    >
+      <ul className="mx-auto flex max-w-lg">
+        {BOTTOM_NAV.map(({ label, icon: Icon, to }) => (
+          <li key={to} className="flex flex-1">
+            <NavLink
+              to={to}
+              end={to === '/'}
+              className={({ isActive }) => `${item} ${isActive ? 'text-rose' : 'text-ink/60 hover:text-wine'}`}
+            >
+              {({ isActive }) => (
+                <>
+                  <span className={`grid h-7 w-12 place-items-center rounded-full transition-colors ${isActive ? 'bg-blush-light' : ''}`}>
+                    <Icon className="size-5" aria-hidden />
+                  </span>
+                  {label}
+                </>
+              )}
+            </NavLink>
+          </li>
+        ))}
+        <li className="flex flex-1">
+          <button type="button" onClick={onMore} className={`${item} text-ink/60 hover:text-wine`}>
+            <span className="grid h-7 w-12 place-items-center rounded-full">
+              <Menu className="size-5" aria-hidden />
+            </span>
+            Mais
+          </button>
+        </li>
+      </ul>
+    </nav>
+  )
+}
+
 export function AppShell({ title, subtitle, actions, children }: { title: string; subtitle?: string; actions?: ReactNode; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const { user } = useStore()
@@ -207,20 +257,26 @@ export function AppShell({ title, subtitle, actions, children }: { title: string
       <div className="min-w-0">
         <header className="hidden items-center justify-between gap-4 border-b border-blush bg-white px-8 py-5 lg:flex">
           <div className="min-w-0">
-            <p className="text-sm text-ink/60">Olá, {firstName}</p>
+            <p className="text-sm text-ink/60">{subtitle ?? `Olá, ${firstName}`}</p>
             <h1 className="truncate text-2xl">{title}</h1>
           </div>
           <div className="flex items-center gap-3">{actions}</div>
         </header>
 
-        <div className="px-4 pb-16 pt-6 sm:px-6 lg:px-8 lg:pt-8">
-          <div className="mb-6 lg:hidden">
-            <h1 className="text-xl">{title}</h1>
-            {subtitle && <p className="text-sm text-ink/60">{subtitle}</p>}
+        <div className="px-4 pb-28 pt-5 sm:px-6 lg:px-8 lg:pb-16 lg:pt-8">
+          {/* No celular as ações da tela (ex.: "Novo agendamento") ficam logo abaixo do título */}
+          <div className="mb-5 space-y-3 lg:hidden">
+            <div>
+              <h1 className="text-xl">{title}</h1>
+              {subtitle && <p className="text-sm text-ink/60">{subtitle}</p>}
+            </div>
+            {actions && <div className="flex flex-wrap items-center gap-2 [&>button]:flex-1 sm:[&>button]:flex-none">{actions}</div>}
           </div>
           {children}
         </div>
       </div>
+
+      <BottomNav onMore={() => setOpen(true)} />
     </div>
   )
 }
