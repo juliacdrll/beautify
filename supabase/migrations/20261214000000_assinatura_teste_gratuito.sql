@@ -1,6 +1,6 @@
 -- Assinatura e teste gratuito de 7 dias.
--- Cada negócio tem uma linha em subscriptions. O app só lê; quem escreve é a função do
--- Mercado Pago (service role), que nunca fica exposta ao navegador.
+-- Cada negócio tem uma linha em subscriptions. O app só lê. A ativação é manual:
+-- o SQL está em supabase/ops/assinaturas_manual.sql (rodado no SQL Editor).
 -- Acesso liberado: assinatura ativa, ou teste dentro do prazo.
 
 create table public.subscriptions (
