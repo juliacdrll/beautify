@@ -1,7 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
-import { AlertTriangle, CalendarDays, Clock, Gift, Receipt, Repeat, Sparkles, Users, Wallet, Ticket, Database } from 'lucide-react'
+import { AlertTriangle, CalendarDays, Clock, Gift, Receipt, Repeat, Sparkles, Users, Wallet, Ticket } from 'lucide-react'
 import { AppShell } from '../components/AppShell'
-import { Badge, Button, Card, EmptyState } from '../components/ui'
+import { Badge, Card, EmptyState } from '../components/ui'
 import { computeMetrics, formatBRL } from '../lib/metrics'
 import { useStore } from '../lib/store'
 import { specialtyLabel } from '../lib/specialties'
@@ -82,15 +82,13 @@ function RevenueChart({ data }: { data: { label: string; value: number }[] }) {
 }
 
 export function DashboardPage() {
-  const { db, business, user, seedDemo, clearDemo } = useStore()
+  const { db, business, user } = useStore()
   const m = useMemo(() => (business ? computeMetrics(db, business) : null), [db, business])
 
   if (!business || !m) return null
 
   const clientName = (id: string) => db.clients.find((c) => c.id === id)?.name ?? 'Cliente'
   const service = (id: string) => business.services.find((s) => s.id === id)
-  const hasDemo = db.clients.some((c) => c.demo) || db.appointments.some((a) => a.demo)
-  const hasAnyData = db.appointments.some((a) => a.businessId === business.id)
   const totalPending = m.pendingAmount
 
   return (
@@ -103,39 +101,6 @@ export function DashboardPage() {
         </span>
       }
     >
-      {hasDemo && (
-        <div className="mb-6 flex flex-col gap-3 rounded-xl border border-rose/30 bg-blush-light px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-start gap-3">
-            <Database className="mt-0.5 size-4 shrink-0 text-rose" aria-hidden />
-            <p className="text-sm text-wine">
-              <strong className="font-semibold">Dados de demonstração fictícios.</strong> Clientes, agendamentos e pagamentos marcados como fictícios não são reais.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" onClick={seedDemo}>
-              Recarregar 12 meses fictícios
-            </Button>
-            <Button variant="secondary" size="sm" onClick={clearDemo}>
-              Remover dados fictícios
-            </Button>
-          </div>
-        </div>
-      )}
-
-      {!hasDemo && (
-        <Card className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-base">{hasAnyData ? 'Quer ver o painel com histórico?' : 'Seu painel está pronto'}</h2>
-            <p className="mt-1 text-sm text-ink/70">
-              Carregue 12 meses de dados fictícios (atendimentos, pagamentos, despesas, avaliações e fidelidade) para explorar indicadores e gráficos. Seus registros reais não são alterados.
-            </p>
-          </div>
-          <Button variant="secondary" onClick={seedDemo} className="shrink-0">
-            Carregar 12 meses fictícios
-          </Button>
-        </Card>
-      )}
-
       <section aria-label="Indicadores principais" className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-3">
         <StatCard label="Agendamentos de hoje" value={String(m.todayAppointments.length)} icon={CalendarDays} />
         <StatCard label="Faturamento do mês" value={formatBRL(m.monthRevenue)} icon={Wallet} />
