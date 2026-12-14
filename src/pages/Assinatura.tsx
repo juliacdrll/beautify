@@ -1,6 +1,7 @@
 import { Check, ShieldCheck, Sparkles, Star } from 'lucide-react'
 import { AppShell } from '../components/AppShell'
 import { Badge } from '../components/ui'
+import { useStore } from '../lib/store'
 
 const PLANOS = [
   {
@@ -21,7 +22,20 @@ const PLANOS = [
   },
 ]
 
+function situacao(access: { status: string; trialEndsAt: string | null; allowed: boolean } | null) {
+  if (!access) return { titulo: 'Carregando', selo: null }
+  if (access.status === 'active') return { titulo: 'Assinatura ativa', selo: null }
+  if (access.status === 'trial' && access.allowed) {
+    const fim = access.trialEndsAt ? new Date(access.trialEndsAt).toLocaleDateString('pt-BR') : ''
+    return { titulo: 'Teste gratuito', selo: `Termina em ${fim}` }
+  }
+  if (access.status === 'past_due') return { titulo: 'Pagamento pendente', selo: 'Regularize para voltar a usar' }
+  return { titulo: 'Acesso suspenso', selo: 'Escolha um plano para continuar' }
+}
+
 export function AssinaturaPage() {
+  const { access } = useStore()
+  const st = situacao(access)
   return (
     <AppShell title="Assinatura" subtitle="Seu plano e os benefícios de cada um">
       {/* Cabeçalho de destaque */}
@@ -47,9 +61,9 @@ export function AssinaturaPage() {
       <div className="mb-8 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blush bg-white px-5 py-4 shadow-sm">
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-ink/60">Plano atual</p>
-          <p className="font-display text-lg font-semibold text-wine">Período de teste</p>
+          <p className="font-display text-lg font-semibold text-wine">{st.titulo}</p>
         </div>
-        <Badge tone="rose">Escolha um plano para continuar</Badge>
+        {st.selo && <Badge tone="rose">{st.selo}</Badge>}
       </div>
 
       {/* Planos */}

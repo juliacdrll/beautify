@@ -234,3 +234,25 @@ export async function fetchLoyaltyCard(slug: string, token: string): Promise<Loy
   if (error) throw error
   return (data as LoyaltyCardView | null) ?? null
 }
+
+// Situação de acesso do negócio: teste, assinatura ativa, pagamento pendente ou cancelada
+export type Access = {
+  status: 'trial' | 'active' | 'past_due' | 'canceled'
+  trialEndsAt: string | null
+  allowed: boolean
+}
+
+/** Lê a assinatura do negócio. O banco é quem decide o acesso de verdade; isto só orienta a tela. */
+export async function fetchAccess(businessId: string): Promise<Access | null> {
+  const { data, error } = await supabase
+    .from('subscriptions')
+    .select('status, trial_ends_at')
+    .eq('business_id', businessId)
+    .maybeSingle()
+  if (error) throw error
+  if (!data) return null
+  const trialEndsAt = data.trial_ends_at as string
+  const status = data.status as Access['status']
+  const trialActive = status === 'trial' && new Date(trialEndsAt).getTime() > Date.now()
+  return { status, trialEndsAt, allowed: status === 'active' || trialActive }
+}

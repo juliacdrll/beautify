@@ -28,11 +28,17 @@ import { useStore } from './lib/store'
 import { Splash } from './components/Splash'
 import { SyncNotice } from './components/SyncNotice'
 
-// Rotas do ambiente profissional: exige conta e onboarding concluído
+// Telas que continuam abertas mesmo com o acesso vencido
+const SEMPRE_LIBERADAS = ['/assinatura', '/privacidade-e-dados']
+
+// Rotas do ambiente profissional: exige conta, onboarding concluído e acesso liberado
 function RequireProfessional({ children }: { children: ReactNode }) {
-  const { user, business } = useStore()
+  const { user, business, access } = useStore()
+  const { pathname } = useLocation()
   if (!user) return <Navigate to="/entrar" replace />
   if (business && !business.onboardingCompleted) return <Navigate to="/onboarding" replace />
+  // access nulo (ainda carregando) não bloqueia aqui: quem decide de verdade é o banco
+  if (access && !access.allowed && !SEMPRE_LIBERADAS.includes(pathname)) return <Navigate to="/assinatura" replace />
   return children
 }
 

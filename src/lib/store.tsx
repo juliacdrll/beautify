@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { buildDemoData, digitsOnly, emptyDB, nowISO, todayISO, uid } from './db'
 import { supabase } from './supabase'
-import { authMessage, bookPublic, fetchPublicCatalog, loadWorkspace, logAccess, pushChanges } from './remote'
+import { authMessage, bookPublic, fetchAccess, fetchPublicCatalog, loadWorkspace, logAccess, pushChanges, type Access } from './remote'
 import { LEGAL } from './legal'
 import { findConflict, formatDateBR, STATUS_LABEL } from './scheduling'
 import type { Appointment, AutomationConfig, CatalogTheme, Block, Business, Client, DB, Expense, HistoryEntry, LoyaltyConfig, LoyaltyMovement, Member, Payment, Review, Service, User } from './types'
@@ -28,6 +28,7 @@ type Store = {
   syncStatus: SyncStatus
   user: User | null
   business: Business | null
+  access: Access | null
   signUp: (input: { name: string; email: string; phone: string; password: string; businessName: string; acceptedTerms: boolean }) => Promise<Result<{ needsConfirmation: boolean }>>
   signIn: (email: string, password: string) => Promise<Result<Business | null>>
   signOut: () => void
@@ -75,6 +76,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [db, setDb] = useState<DB>(emptyDB)
   const [ready, setReady] = useState(false)
   const [syncStatus, setSyncStatus] = useState<SyncStatus>('ok')
+  const [access, setAccess] = useState<Access | null>(null)
   // Referência ao estado mais recente, usada para validar regras antes de gravar
   const dbRef = useRef(db)
   dbRef.current = db
@@ -92,6 +94,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     async (authUser: Parameters<typeof loadWorkspace>[0]) => {
       const next = await loadWorkspace(authUser)
       replaceFromServer(next)
+      const bizId = next.businesses[0]?.id
+      if (bizId) setAccess(await fetchAccess(bizId).catch(() => null))
       return next
     },
     [replaceFromServer],
@@ -113,7 +117,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
     })
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_OUT') replaceFromServer(emptyDB())
+      if (event === 'SIGNED_OUT') {
+        replaceFromServer(emptyDB())
+        setAccess(null)
+      }
     })
     return () => {
       alive = false
@@ -694,6 +701,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     db,
     ready,
     syncStatus,
+    access,
     loadPublicCatalog,
     user,
     business,
