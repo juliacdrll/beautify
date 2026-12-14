@@ -61,19 +61,21 @@ function ReturnRow({ client, service, dueDate, lastDate, overdue, daysOverdue, o
   return (
     <li>
       <Card className="space-y-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-medium text-ink">{client.name}</p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="min-w-0 sm:flex-1">
+            <p className="font-medium text-ink">{client.name}</p>
             <p className="text-xs text-ink/60">
               {service.name} · última visita {formatDateBR(lastDate)} · retorno em {formatDateBR(dueDate)}
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
           {overdue ? <Badge tone="wine">Vencido há {daysOverdue} dia(s)</Badge> : <Badge tone="rose">Próximo do retorno</Badge>}
           {!open && (
             <Button size="sm" variant="secondary" onClick={() => setOpen(true)}>
               Sugerir horários
             </Button>
           )}
+          </div>
         </div>
 
 

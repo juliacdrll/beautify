@@ -39,11 +39,11 @@ export function RelatoriosPage() {
 
   return (
     <AppShell title="Relatórios">
-      <div className="mb-6 flex items-center gap-2">
+      <div className="mb-6 flex flex-wrap items-center gap-2">
         <IconButton label="Mês anterior" onClick={() => setAnchor(shiftMonth(anchor, -1))} icon={<ChevronLeft className="size-5" aria-hidden />} />
         <IconButton label="Próximo mês" onClick={() => setAnchor(shiftMonth(anchor, 1))} icon={<ChevronRight className="size-5" aria-hidden />} />
         <GhostButton onClick={() => setAnchor(todayISO())}>Este mês</GhostButton>
-        <p className="ml-2 font-display text-base font-semibold capitalize text-wine">{monthName}</p>
+        <p className="order-first w-full font-display text-base font-semibold capitalize text-wine sm:order-none sm:ml-2 sm:w-auto sm:whitespace-nowrap">{monthName}</p>
       </div>
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Resumo do período">

@@ -60,18 +60,22 @@ export function ServicosPage() {
         <Card className="p-0">
           <ul className="divide-y divide-blush">
             {services.map((s) => (
-              <li key={s.id} className="flex flex-wrap items-center gap-3 px-5 py-4">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-ink">{s.name}</p>
+              <li key={s.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-4 sm:px-5">
+                <div className="min-w-0 basis-full sm:flex-1 sm:basis-auto">
+                  <p className="font-medium text-ink">{s.name}</p>
                   <p className="text-xs text-ink/60">
                     {s.duration} min{s.prepTime ? ` + ${s.prepTime} min de preparação` : ''} · {s.price.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                     {s.interval > 0 ? ` · retorno em ${s.interval} dias` : ''}
                   </p>
                 </div>
-                <Badge tone="rose">{specialtyLabel(s.category)}</Badge>
-                {s.requiresDeposit && <Badge>Sinal exigido</Badge>}
-                <IconButton label={`Editar ${s.name}`} onClick={() => setEditing(s)} icon={<Pencil className="size-4" aria-hidden />} />
-                <IconButton label={`Excluir ${s.name}`} onClick={() => setToDelete(s)} icon={<Trash2 className="size-4" aria-hidden />} />
+                <div className="flex w-full items-center gap-2 sm:w-auto">
+                  <Badge tone="rose">{specialtyLabel(s.category)}</Badge>
+                  {s.requiresDeposit && <Badge>Sinal exigido</Badge>}
+                  <span className="ml-auto flex items-center gap-1 sm:ml-0">
+                    <IconButton label={`Editar ${s.name}`} onClick={() => setEditing(s)} icon={<Pencil className="size-4" aria-hidden />} />
+                    <IconButton label={`Excluir ${s.name}`} onClick={() => setToDelete(s)} icon={<Trash2 className="size-4" aria-hidden />} />
+                  </span>
+                </div>
               </li>
             ))}
           </ul>

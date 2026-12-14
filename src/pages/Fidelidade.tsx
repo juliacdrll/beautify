@@ -46,7 +46,7 @@ export function FidelidadePage() {
               setAba(a.value)
               setFeedback(null)
             }}
-            className={`shrink-0 rounded-lg px-4 py-2 text-sm font-medium transition-colors ${aba === a.value ? 'bg-white text-wine shadow-sm' : 'text-ink/70 hover:text-ink'}`}
+            className={`shrink-0 rounded-lg px-3 py-2 text-sm font-medium sm:px-4 transition-colors ${aba === a.value ? 'bg-white text-wine shadow-sm' : 'text-ink/70 hover:text-ink'}`}
           >
             {a.label}
           </button>
