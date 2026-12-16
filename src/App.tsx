@@ -5,6 +5,7 @@ import { OnboardingPage } from './pages/Onboarding'
 import { LoginPage, SignupPage } from './pages/AuthPages'
 import { AgendaPage } from './pages/Agenda'
 import { ClientesPage, ClienteDetalhePage } from './pages/Clientes'
+import { ClientesRetornoPage } from './pages/ClientesRetorno'
 import { ServicosPage } from './pages/Servicos'
 import { PublicPage } from './pages/PublicPage'
 import { CartaoFidelidadePage } from './pages/CartaoFidelidade'
@@ -84,6 +85,7 @@ function AppRoutes() {
       <Route path="/" element={pro(<DashboardPage />)} />
       <Route path="/agenda" element={pro(<AgendaPage />)} />
       <Route path="/clientes" element={pro(<ClientesPage />)} />
+      <Route path="/clientes/retorno" element={pro(<ClientesRetornoPage />)} />
       <Route path="/clientes/:id" element={pro(<ClienteDetalhePage />)} />
       <Route path="/servicos" element={pro(<ServicosPage />)} />
       <Route path="/financeiro" element={pro(<FinanceiroPage />)} />

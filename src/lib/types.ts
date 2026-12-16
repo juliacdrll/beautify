@@ -24,7 +24,7 @@ export type DaySchedule = {
 export type Schedule = Record<Weekday, DaySchedule>
 
 export type Service = {
-  photo?: string // foto opcional em data URL (até 300 KB)
+  photo?: string // foto opcional em data URL (reduzida no navegador, até ~650 KB)
   demo?: boolean // dado fictício de demonstração
   id: string
   name: string
@@ -83,6 +83,7 @@ export type Client = {
   preferredPeriod: 'manha' | 'tarde' | 'noite' | ''
   contactConsent: boolean
   loyaltyToken?: string // token do cartão fidelidade (link pessoal da cliente)
+  returnContacts?: Record<string, string> // id do serviço → quando a mensagem de retorno foi enviada (ISO)
   demo?: boolean
   createdAt: string
 }

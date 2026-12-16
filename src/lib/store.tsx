@@ -40,6 +40,7 @@ type Store = {
   removeService: (id: string) => void
   addClient: (input: ClientInput) => Result<Client>
   updateClient: (id: string, input: ClientInput) => Result
+  markReturnContact: (clientId: string, serviceId: string, sent: boolean) => void
   createAppointment: (input: { clientId: string; serviceId: string; date: string; time: string; paymentExpected: Appointment['paymentExpected']; notes: string; professionalId?: string }) => Result<Appointment>
   addPayment: (input: { appointmentId: string; amount: number; method: Payment['method']; date: string }) => Result
   addRevenue: (input: { description: string; category: string; note: string; amount: number; method: Payment['method']; date: string }) => Result
@@ -277,6 +278,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     setDb((prev) => ({ ...prev, clients: [...prev.clients, client] }))
     return { ok: true, value: client }
+  }, [])
+
+  // Marca (ou desmarca) que a mensagem de retorno de um serviço já foi enviada para a cliente
+  const markReturnContact: Store['markReturnContact'] = useCallback((clientId, serviceId, sent) => {
+    setDb((prev) => ({
+      ...prev,
+      clients: prev.clients.map((c) => {
+        if (c.id !== clientId) return c
+        const next = { ...(c.returnContacts ?? {}) }
+        if (sent) next[serviceId] = nowISO()
+        else delete next[serviceId]
+        return { ...c, returnContacts: next }
+      }),
+    }))
   }, [])
 
   const updateClient: Store['updateClient'] = useCallback((id, input) => {
@@ -715,6 +730,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     removeService,
     addClient,
     updateClient,
+    markReturnContact,
     createAppointment,
     addPayment,
     addRevenue,

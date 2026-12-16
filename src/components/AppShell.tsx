@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { Link, NavLink, useNavigate } from 'react-router-dom'
-import { LogOut, Menu, X, Lock, LayoutDashboard, CalendarDays, Users, Heart, Star, Scissors, Wallet, BarChart3, UsersRound, Sparkles, Zap, Store, Globe, SlidersHorizontal, CreditCard, Repeat, Upload, Palette, ShieldCheck } from 'lucide-react'
+import { LogOut, Menu, X, Lock, LayoutDashboard, CalendarDays, Users, Heart, Star, Scissors, Wallet, BarChart3, UsersRound, Sparkles, Zap, Store, Globe, SlidersHorizontal, CreditCard, Repeat, Upload, MessageCircle, Palette, ShieldCheck } from 'lucide-react'
 import { LogoMark } from './Brand'
 import { IconButton } from './ui'
 import { useStore } from '../lib/store'
@@ -23,6 +23,7 @@ const NAV: NavGroup[] = [
     title: 'Relacionamento',
     items: [
       { label: 'Clientes', icon: Users, to: '/clientes' },
+      { label: 'Precisam de retorno', icon: MessageCircle, to: '/clientes/retorno' },
       { label: 'Retorno inteligente', icon: Repeat, to: '/retorno' },
       { label: 'Fidelidade', icon: Heart, to: '/fidelidade' },
       { label: 'Avaliações', icon: Star, to: '/avaliacoes' },

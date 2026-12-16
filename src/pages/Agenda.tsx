@@ -96,26 +96,26 @@ export function AgendaPage() {
       }
     >
       <div className="mb-5 flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2">
           <IconButton label="Anterior" onClick={() => goto(-1)} icon={<ChevronLeft className="size-5" aria-hidden />} />
+          <p aria-live="polite" className="min-w-0 flex-1 truncate text-center font-display text-base font-semibold text-wine first-letter:uppercase xl:order-last xl:ml-2 xl:flex-none xl:text-left">
+            <span className="sm:hidden">{shortRangeLabel}</span>
+            <span className="hidden sm:inline">{rangeLabel}</span>
+          </p>
           <IconButton label="Próximo" onClick={() => goto(1)} icon={<ChevronRight className="size-5" aria-hidden />} />
           <Button variant="secondary" size="sm" onClick={() => setCursor(todayISO())}>
             Hoje
           </Button>
-          <p aria-live="polite" className="ml-1 font-display text-base font-semibold capitalize text-wine sm:ml-2">
-            <span className="sm:hidden">{shortRangeLabel}</span>
-            <span className="hidden sm:inline">{rangeLabel}</span>
-          </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <div role="group" aria-label="Visualização" className="inline-flex rounded-lg border border-blush bg-white p-1">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div role="group" aria-label="Visualização" className="grid grid-cols-3 rounded-lg border border-blush bg-white p-1 sm:inline-grid">
             {(['dia', 'semana', 'mes'] as View[]).map((v) => (
               <button
                 key={v}
                 type="button"
                 aria-pressed={view === v}
                 onClick={() => setView(v)}
-                className={`rounded-md px-3 py-1.5 text-sm capitalize transition-colors ${view === v ? 'bg-wine text-blush-light' : 'text-ink/70 hover:text-wine'}`}
+                className={`rounded-md px-3 py-1.5 text-sm transition-colors ${view === v ? 'bg-wine text-blush-light' : 'text-ink/70 hover:text-wine'}`}
               >
                 {v === 'mes' ? 'Mês' : v === 'semana' ? 'Semana' : 'Dia'}
               </button>
@@ -152,14 +152,41 @@ export function AgendaPage() {
       )}
 
       {view === 'semana' && (
-        <div className="grid gap-3 md:grid-cols-7">
+        <>
+          {/* Celular e tablet: faixa com os 7 dias e, embaixo, a lista do dia escolhido */}
+          <div className="xl:hidden">
+            <div role="group" aria-label="Dias da semana" className="mb-4 grid grid-cols-7 gap-1 sm:gap-2">
+              {Array.from({ length: 7 }, (_, i) => addDays(weekStart(cursor), i)).map((date) => {
+                const count = dayItems(date).appts.filter(occupies).length
+                const on = date === cursor
+                const isToday = date === todayISO()
+                return (
+                  <button
+                    key={date}
+                    type="button"
+                    aria-pressed={on}
+                    aria-label={`${formatDateBR(date)}: ${count} ${count === 1 ? 'atendimento' : 'atendimentos'}`}
+                    onClick={() => setCursor(date)}
+                    className={`flex flex-col items-center gap-0.5 rounded-xl border py-2 transition-colors ${on ? 'border-wine bg-wine text-blush-light' : 'border-blush bg-white text-ink hover:border-rose/50'}`}
+                  >
+                    <span className={`text-[10px] font-semibold uppercase tracking-wide ${on ? 'text-blush/80' : 'text-ink/60'}`}>{WEEKDAYS.find((w) => w.key === weekdayKey(date))?.label.slice(0, 3)}</span>
+                    <span className={`font-display text-base font-semibold ${!on && isToday ? 'text-rose' : ''}`}>{Number(date.slice(8))}</span>
+                    <span className={`grid h-4 min-w-4 place-items-center rounded-full px-1 text-[10px] font-semibold tabular-nums ${count ? (on ? 'bg-rose text-white' : 'bg-blush-light text-wine') : 'opacity-0'}`}>{count}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <SelectedDay date={cursor} items={dayItems(cursor)} closed={!business.schedule[weekdayKey(cursor)].open} clientName={clientName} serviceName={serviceName} onSelect={setSelected} onNew={() => setNewOpen({ date: cursor })} onOpenDay={() => setView('dia')} />
+          </div>
+
+          <div className="hidden gap-3 xl:grid xl:grid-cols-7">
           {Array.from({ length: 7 }, (_, i) => addDays(weekStart(cursor), i)).map((date) => {
             const items = dayItems(date)
             const [, , dd] = date.split('-')
             const dayKey = weekdayKey(date)
             const open = business.schedule[dayKey].open
             return (
-              <Card key={date} className={`p-3 md:min-h-40 ${date === todayISO() ? 'ring-2 ring-rose/40' : ''}`}>
+              <Card key={date} className={`p-3 min-h-40 ${date === todayISO() ? 'ring-2 ring-rose/40' : ''}`}>
                 <button type="button" onClick={() => { setCursor(date); setView('dia') }} className="mb-2 flex w-full items-baseline justify-between text-left">
                   <span className="text-xs font-semibold uppercase tracking-wide text-ink/60">{WEEKDAYS.find((w) => w.key === dayKey)?.label.slice(0, 3)}</span>
                   <span className="font-display text-lg font-semibold text-wine">{dd}</span>
@@ -174,7 +201,7 @@ export function AgendaPage() {
                   {items.appts.map((a) => (
                     <li key={a.id}>
                       <button type="button" onClick={() => setSelected(a)} className="w-full rounded-md border border-blush bg-white px-2 py-1.5 text-left text-xs transition-colors hover:border-rose/50">
-                        <span className="font-semibold text-wine">{a.time}</span> <span className="truncate text-ink">{clientName(a.clientId)}</span>
+                        <span className="font-semibold text-wine">{a.time}</span> <span className="block truncate text-ink">{clientName(a.clientId)}</span>
                         <span className="mt-0.5 block"><Badge tone={TONE[a.status]}>{STATUS_LABEL[a.status]}</Badge></span>
                       </button>
                     </li>
@@ -189,9 +216,15 @@ export function AgendaPage() {
             )
           })}
         </div>
+        </>
       )}
 
-      {view === 'mes' && <MonthView cursor={cursor} appointments={appointments} blocks={blocks} onDay={(d) => { setCursor(d); setView('dia') }} />}
+      {view === 'mes' && (
+        <div className="grid gap-5 xl:grid-cols-[1fr_340px]">
+          <MonthView cursor={cursor} appointments={appointments} blocks={blocks} onDay={setCursor} />
+          <SelectedDay date={cursor} items={dayItems(cursor)} closed={!business.schedule[weekdayKey(cursor)].open} clientName={clientName} serviceName={serviceName} onSelect={setSelected} onNew={() => setNewOpen({ date: cursor })} onOpenDay={() => setView('dia')} />
+        </div>
+      )}
 
       {selected && (
         <AppointmentModal
@@ -249,7 +282,7 @@ function DayView({
               .map(({ key, node }) =>
                 'serviceId' in node ? (
                   <li key={key}>
-                    <button type="button" onClick={() => onSelect(node)} className="grid w-full grid-cols-[64px_1fr_auto] items-center gap-4 py-3 text-left hover:bg-blush-light/50">
+                    <button type="button" onClick={() => onSelect(node)} className="grid w-full grid-cols-[52px_1fr_auto] items-center gap-3 py-3 text-left hover:bg-blush-light/50 sm:grid-cols-[64px_1fr_auto] sm:gap-4">
                       <span className="font-display text-sm font-semibold text-wine">{node.time}</span>
                       <span className="min-w-0">
                         <span className="block truncate text-sm font-medium text-ink">{clientName(node.clientId)}</span>
@@ -262,7 +295,7 @@ function DayView({
                   </li>
                 ) : (
                   <li key={key} className="flex items-center gap-4 py-3">
-                    <span className="w-16 font-display text-sm font-semibold text-ink/60">{node.start}</span>
+                    <span className="w-[52px] shrink-0 font-display text-sm font-semibold text-ink/60 sm:w-16">{node.start}</span>
                     <span className="flex-1 text-sm text-ink/80">
                       <Ban className="mr-1 inline size-4" aria-hidden /> Bloqueado até {node.end}
                       {node.reason ? ` · ${node.reason}` : ''}
@@ -297,34 +330,114 @@ function MonthView({ cursor, appointments, blocks, onDay }: { cursor: string; ap
   const [y, m] = cursor.split('-').map(Number)
   const first = `${y}-${String(m).padStart(2, '0')}-01`
   const start = weekStart(first)
-  const cells = Array.from({ length: 42 }, (_, i) => addDays(start, i))
+  // 5 ou 6 semanas, conforme o mês (sem linha sobrando no fim)
+  const lastDay = new Date(y, m, 0).getDate()
+  const weeks = Math.ceil((Number(first.slice(8)) - 1 + lastDay + ((new Date(y, m - 1, 1).getDay() + 6) % 7)) / 7)
+  const cells = Array.from({ length: weeks * 7 }, (_, i) => addDays(start, i))
+  const today = todayISO()
   return (
     <div>
-      <div className="mb-2 grid grid-cols-7 gap-2 text-xs font-semibold uppercase tracking-wide text-ink/60">
+      <div className="mb-1.5 grid grid-cols-7 gap-1 text-center text-[11px] font-semibold uppercase tracking-wide text-ink/60 sm:mb-2 sm:gap-2 sm:text-left sm:text-xs">
         {WEEKDAYS.map((w) => (
-          <span key={w.key} className="px-2">{w.label.slice(0, 3)}</span>
+          <span key={w.key} className="sm:px-2">{w.label.slice(0, 3)}</span>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-2">
+      <div className="grid grid-cols-7 gap-1 sm:gap-2">
         {cells.map((date) => {
           const inMonth = date.slice(0, 7) === `${y}-${String(m).padStart(2, '0')}`
-          const appts = appointments.filter((a) => a.date === date && occupies(a))
-          const bl = blocks.filter((b) => b.date === date)
+          const count = appointments.filter((a) => a.date === date && occupies(a)).length
+          const bl = blocks.filter((b) => b.date === date).length
+          const on = date === cursor
+          const isToday = date === today
           return (
             <button
               key={date}
               type="button"
+              aria-pressed={on}
+              aria-label={`${formatDateBR(date)}: ${count} ${count === 1 ? 'atendimento' : 'atendimentos'}${bl ? `, ${bl} bloqueio(s)` : ''}`}
               onClick={() => onDay(date)}
-              className={`min-h-24 rounded-lg border p-2 text-left transition-colors hover:border-rose/50 ${inMonth ? 'border-blush bg-white' : 'border-transparent bg-offwhite/60 text-ink/40'} ${date === todayISO() ? 'ring-2 ring-rose/40' : ''}`}
+              className={`flex aspect-square min-w-0 flex-col items-center rounded-lg border p-1 transition-colors sm:aspect-auto sm:min-h-24 sm:items-start sm:p-2 ${
+                on ? 'border-rose bg-blush-light ring-1 ring-rose' : inMonth ? 'border-blush bg-white hover:border-rose/50' : 'border-transparent bg-offwhite/60 text-ink/40'
+              }`}
             >
-              <span className="text-sm font-medium">{Number(date.slice(8))}</span>
-              {appts.length > 0 && <span className="mt-1 block text-xs text-wine">{appts.length} atendimento(s)</span>}
-              {bl.length > 0 && <span className="block text-xs text-ink/60">{bl.length} bloqueio(s)</span>}
+              <span className={`grid size-7 place-items-center rounded-full text-sm font-medium ${isToday ? 'bg-rose text-white' : ''}`}>{Number(date.slice(8))}</span>
+              {/* Celular: só um contador; telas maiores: texto completo */}
+              <span className="mt-auto flex items-center gap-0.5 sm:hidden">
+                {count > 0 && <span className="grid h-4 min-w-4 place-items-center rounded-full bg-wine px-1 text-[10px] font-semibold tabular-nums text-blush-light">{count}</span>}
+                {bl > 0 && <span aria-hidden className="size-1.5 rounded-full bg-ink/40" />}
+              </span>
+              {count > 0 && <span className="mt-1 hidden w-full truncate text-xs text-wine sm:block">{count} {count === 1 ? 'atendimento' : 'atendimentos'}</span>}
+              {bl > 0 && <span className="hidden w-full truncate text-xs text-ink/60 sm:block">{bl} {bl === 1 ? 'bloqueio' : 'bloqueios'}</span>}
             </button>
           )
         })}
       </div>
     </div>
+  )
+}
+
+/** Lista do dia escolhido (usada no mês e na semana do celular). */
+function SelectedDay({
+  date,
+  items,
+  closed,
+  clientName,
+  serviceName,
+  onSelect,
+  onNew,
+  onOpenDay,
+}: {
+  date: string
+  items: { appts: Appointment[]; blocks: Block[] }
+  closed: boolean
+  clientName: (id: string) => string
+  serviceName: (id: string) => string
+  onSelect: (a: Appointment) => void
+  onNew: () => void
+  onOpenDay: () => void
+}) {
+  const [y, m, d] = date.split('-').map(Number)
+  const title = new Date(y, m - 1, d).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })
+  const empty = items.appts.length === 0 && items.blocks.length === 0
+  return (
+    <Card className="p-4 xl:self-start">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="min-w-0 truncate text-base first-letter:uppercase">{title}</h2>
+        <button type="button" onClick={onOpenDay} className="shrink-0 text-sm font-medium text-rose hover:underline">
+          Ver dia
+        </button>
+      </div>
+      {closed && <p className="mb-2 text-sm text-ink/60">Dia de folga.</p>}
+      {empty ? (
+        <button type="button" onClick={onNew} className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-blush px-3 py-4 text-sm text-ink/60 transition-colors hover:border-rose/50 hover:text-rose">
+          <Plus className="size-4" aria-hidden /> Nenhum atendimento · agendar
+        </button>
+      ) : (
+        <ul className="divide-y divide-blush">
+          {items.appts.map((a) => (
+            <li key={a.id}>
+              <button type="button" onClick={() => onSelect(a)} className="grid w-full grid-cols-[48px_1fr_auto] items-center gap-3 py-2.5 text-left">
+                <span className="font-display text-sm font-semibold text-wine">{a.time}</span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-medium text-ink">{clientName(a.clientId)}</span>
+                  <span className="block truncate text-xs text-ink/60">{serviceName(a.serviceId)}</span>
+                </span>
+                <Badge tone={TONE[a.status]}>{STATUS_LABEL[a.status]}</Badge>
+              </button>
+            </li>
+          ))}
+          {items.blocks.map((b) => (
+            <li key={b.id} className="grid grid-cols-[48px_1fr] items-center gap-3 py-2.5 text-sm text-ink/70">
+              <span className="font-display font-semibold text-ink/60">{b.start}</span>
+              <span className="min-w-0 truncate">
+                <Ban className="mr-1 inline size-3.5" aria-hidden /> Bloqueado até {b.end}
+                {b.reason ? ` · ${b.reason}` : ''}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   )
 }
 

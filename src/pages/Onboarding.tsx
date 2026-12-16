@@ -3,6 +3,7 @@ import { Navigate, useNavigate } from 'react-router-dom'
 import { Check, ImagePlus, Trash2 } from 'lucide-react'
 import { Button, Card, Feedback, Field, IconButton, inputClass, Badge } from '../components/ui'
 import { LogoMark } from '../components/Brand'
+import { LOGO_OPTIONS, prepareImage } from '../lib/image'
 import { SPECIALTIES } from '../lib/specialties'
 import { useStore } from '../lib/store'
 import { WEEKDAYS, type Business, type DaySchedule, type Service, type Weekday } from '../lib/types'
@@ -68,13 +69,14 @@ function OnboardingFlow({ business }: { business: Business }) {
     goNext({ ...info, name: info.name.trim() })
   }
 
-  function handleLogo(e: ChangeEvent<HTMLInputElement>) {
+  async function handleLogo(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
+    e.target.value = ''
     if (!file) return
-    if (file.size > 400_000) return setError('Escolha uma imagem de até 400 KB.')
-    const reader = new FileReader()
-    reader.onload = () => setInfo((i) => ({ ...i, logo: String(reader.result) }))
-    reader.readAsDataURL(file)
+    setError('')
+    const res = await prepareImage(file, LOGO_OPTIONS)
+    if (!res.ok) return setError(res.error)
+    setInfo((i) => ({ ...i, logo: res.data }))
   }
 
   function handleStep2(e: FormEvent) {
@@ -174,7 +176,7 @@ function OnboardingFlow({ business }: { business: Business }) {
                       Enviar foto ou logo
                     </label>
                     <input id="logo" type="file" accept="image/*" className="sr-only" onChange={handleLogo} />
-                    <p className="text-xs text-ink/60">PNG ou JPG, até 400 KB.</p>
+                    <p className="text-xs text-ink/60">PNG, JPG ou WebP de até 25 MB. A imagem é ajustada automaticamente.</p>
                   </div>
                 </div>
                 <Field label="Nome comercial" htmlFor="bname">

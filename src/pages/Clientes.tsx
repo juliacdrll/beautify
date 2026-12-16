@@ -11,6 +11,7 @@ import { useStore } from '../lib/store'
 import { fieldsForSpecialty } from '../lib/technical'
 import { formatDateBR, STATUS_LABEL } from '../lib/scheduling'
 import { specialtyLabel } from '../lib/specialties'
+import { ClientesTabs, usePendingReturns } from './ClientesRetorno'
 import { WEEKDAYS, type Appointment, type Client, type DB } from '../lib/types'
 
 type SortKey = 'nome' | 'ultimo' | 'visitas' | 'valor'
@@ -54,6 +55,7 @@ export function ClientesPage() {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<SortKey>('nome')
   const [open, setOpen] = useState(false)
+  const pendingReturns = usePendingReturns()
 
   const rows = useMemo(() => {
     if (!business) return []
@@ -84,6 +86,7 @@ export function ClientesPage() {
         </Button>
       }
     >
+      <ClientesTabs pending={pendingReturns} />
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         <label className="relative flex-1">
           <span className="sr-only">Pesquisar clientes</span>

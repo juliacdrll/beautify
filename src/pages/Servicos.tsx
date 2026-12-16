@@ -4,6 +4,7 @@ import { AppShell } from '../components/AppShell'
 import { Modal } from '../components/Modal'
 import { Badge, Button, Card, DangerButton, EmptyState, Feedback, Field, GhostButton, IconButton, inputClass } from '../components/ui'
 import { useStore } from '../lib/store'
+import { PHOTO_OPTIONS, prepareImage } from '../lib/image'
 import { SPECIALTIES, specialtyLabel } from '../lib/specialties'
 import type { Service } from '../lib/types'
 
@@ -162,27 +163,16 @@ function ServiceForm({
     })
   }
 
-  // Foto opcional: redimensionada no navegador para caber no catálogo e no armazenamento local
-  function onPhoto(file: File | undefined) {
+  // Foto opcional: aceita fotos grandes do celular (até 25 MB) e reduz no navegador antes de salvar
+  const [photoBusy, setPhotoBusy] = useState(false)
+  async function onPhoto(file: File | undefined) {
     setError('')
     if (!file) return
-    if (!file.type.startsWith('image/')) return setError('Escolha um arquivo de imagem (JPG, PNG ou WebP).')
-    const img = new Image()
-    const url = URL.createObjectURL(file)
-    img.onload = () => {
-      const max = 800
-      const scale = Math.min(1, max / Math.max(img.width, img.height))
-      const canvas = document.createElement('canvas')
-      canvas.width = Math.round(img.width * scale)
-      canvas.height = Math.round(img.height * scale)
-      canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height)
-      const data = canvas.toDataURL('image/jpeg', 0.85)
-      URL.revokeObjectURL(url)
-      if (data.length > 400_000) return setError('A foto ficou grande demais. Use uma imagem menor.')
-      setForm((f) => ({ ...f, photo: data }))
-    }
-    img.onerror = () => setError('Não foi possível abrir essa imagem.')
-    img.src = url
+    setPhotoBusy(true)
+    const res = await prepareImage(file, PHOTO_OPTIONS)
+    setPhotoBusy(false)
+    if (!res.ok) return setError(res.error)
+    setForm((f) => ({ ...f, photo: res.data }))
   }
 
   return (
@@ -236,15 +226,15 @@ function ServiceForm({
           </div>
           <div className="space-y-1.5">
             <label htmlFor="sv-photo" className="inline-flex cursor-pointer text-sm font-medium text-rose hover:underline">
-              {form.photo ? 'Trocar foto' : 'Enviar foto'}
+              {photoBusy ? 'Preparando foto…' : form.photo ? 'Trocar foto' : 'Enviar foto'}
             </label>
-            <input id="sv-photo" type="file" accept="image/*" className="sr-only" onChange={(e) => onPhoto(e.target.files?.[0])} />
+            <input id="sv-photo" type="file" accept="image/*" className="sr-only" onChange={(e) => { onPhoto(e.target.files?.[0]); e.target.value = '' }} />
             {form.photo && (
               <button type="button" onClick={() => setForm((f) => ({ ...f, photo: undefined }))} className="block text-xs text-ink/60 underline hover:text-wine">
                 Remover foto
               </button>
             )}
-            <p className="text-xs text-ink/60">Aparece no card do catálogo. JPG ou PNG.</p>
+            <p className="text-xs text-ink/60">Aparece no card do catálogo. JPG, PNG ou WebP de até 25 MB; a foto é ajustada automaticamente.</p>
           </div>
         </div>
       </div>
